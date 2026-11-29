@@ -607,6 +607,39 @@
       iv.connect(tv, tv2, 0.05);
     }
   }
+  const LAMP = new V3(-0.45, 1.9, -1.05);
+  const POLE_DL = new V3(-0.8, -0.4, 0.3), POLE_DR = new V3(0.8, -0.4, 0.3);
+  const tv4 = new V3(), tv5 = new V3();
+  // which hand holds the scalpel ('R' normally; 'L' in the shadow shot so it faces the camera)
+  function scalpelIn(D, side) {
+    const sc = D.parts.scalpel, hd = D.parts['hd' + side];
+    if (sc.parent !== hd) hd.add(sc);
+  }
+  function docStand(D, x, z, yaw, lean) {
+    C.rest(D);
+    C.place(D, x, 0, z, yaw);
+    D.parts.torso.rotation.x = -(lean || 0);
+    D.parts.scalpel.visible = false;
+    D.parts.syringe.visible = false;
+    D.parts.scalpel.userData.glint.material.opacity = 0;
+  }
+  // world point from a spot in front of the Doctor (his local space)
+  function docLocal(D, x, y, z, out) { D.root.updateMatrixWorld(true); return D.root.localToWorld(out.set(x, y, z)); }
+  // call at the end of every surgery shot, after the Doctor is posed
+  function docDone(ctx) { if (ctx.docShadow) ctx.docShadow.update(LAMP); }
+  // third-person shots show your (unconscious) face
+  function knockedOut(ctx) {
+    const P = ctx.cast.player;
+    P.parts.head.visible = true;
+    C.setEyes(P, false);
+  }
+  function povAgain(ctx) {
+    const P = ctx.cast.player;
+    P.parts.head.visible = false;
+    C.setEyes(P, true);
+    if (ctx.docShadow) ctx.docShadow.on = false;
+  }
+
   const act4 = {
     name: 'surgery',
     setup(ctx) {
@@ -618,6 +651,7 @@
       B.setMode('surgery');
       C.setOutfit(P, ctx.outfits.tank);
       C.setHead(P, 'normal');
+      C.setEyes(P, true);
       P.parts.head.visible = false;
       P.parts.port.visible = false; P.parts.gauze.visible = false;
       B.iv.place(-0.64, 0.34);
@@ -627,78 +661,36 @@
       B.props.coolerLid.rotation.x = -1.9;
       B.heartBpm = 128;
       B.workPower = 1;
+      if (!ctx.docShadow) ctx.docShadow = G.Kit.planarShadow(B.scene, D.root, { normal: new V3(1, 0, 0), d: 1.597 }, 0.74);
+      ctx.docShadow.hide();
+      ctx.struggle = false;
       A.stopLoop('wind', 0.5); A.stopLoop('gravel', 0.2); A.stopLoop('engine', 0.2);
       A.state.owl.on = false; A.state.crickets.on = false;
       A.loop('room', 0.22, 1); A.state.drips.on = true;
       A.loopVol('drone', 0.32, 2);
       FX.set('letterbox', 1);
     },
+    exit(ctx) {
+      scalpelIn(ctx.cast.doctor, 'R');
+      if (ctx.docShadow) ctx.docShadow.hide();
+      C.setEyes(ctx.cast.player, true);
+      ctx.cast.doctor.parts.scalpel.visible = false;
+      ctx.cast.doctor.parts.syringe.visible = false;
+    },
     update(ctx, T, dt) {
-      const B = ctx.scenes.bath, { player: P, doctor: D } = ctx.cast;
+      const B = ctx.scenes.bath, P = ctx.cast.player;
       layInTub(P, LIE);
-      // struggle against the restraints early on
-      if (T < 14) { P.parts.shL.rotation.z = -0.12 + Math.max(0, U.noise(T * 4)) * 0.15; P.parts.legR.rotation.x += Math.max(0, U.noise(T * 3 + 5)) * 0.12; }
-      placeIVStatic(ctx, dt, B.iv.tube.mesh.visible);
-      // heart monitor follows the story beat
-      B.heartBpm = T < 14 ? 128 : T < 18.5 ? U.lerp(128, 62, U.inv(14, 18, T)) : 60;
-      A.state.monitor.bpm = B.heartBpm;
-      const cooler = B.props.cooler;
-      D.root.visible = T < 37.5;
-      if (T < 18.5) {
-        C.rest(D);
-        C.place(D, -0.62, 0, -0.12, Math.PI / 2);
-        D.parts.torso.rotation.x = -0.62 * U.seg(T, 6.4, 8.2) - 0.05;
-        P.root.updateMatrixWorld(true);
-        headPos(P, tv);
-        C.lookAt(D, tv, 1);
-        if (T > 13.0) {
-          const up = U.seg(T, 13.0, 13.8) * (1 - U.seg(T, 15.4, 15.7));
-          P.parts.neck.getWorldPosition(tv2);
-          tv2.x += 0.12; tv2.y += 0.22 * up + 0.03; tv2.z -= 0.05;
-          C.ik(D, 'R', tv2, new V3(0.8, -0.3, 0.3));
-          B.props.scalpel.visible = false;
-        }
-      } else if (T < 25) {
-        C.rest(D);
-        C.place(D, -0.5, 0, -0.85, 2.35);
-        D.root.updateMatrixWorld(true);
-        tv.set(0, 0.6, -0.4); D.root.localToWorld(tv);
-        cooler.position.copy(tv); cooler.position.y = 0.6;
-        cooler.rotation.set(-0.35, D.root.rotation.y, 0, 'YXZ');
-        B.props.coolerLid.rotation.x = U.lerp(-1.9, 0, U.seg(T, 21.0, 21.4, U.easeIn));
-        tv2.set(-0.24, 0.66, -0.38); D.root.localToWorld(tv2);
-        tv3.set(0.24, 0.66, -0.38); D.root.localToWorld(tv3);
-        C.ik(D, 'L', tv2, new V3(-0.8, -0.4, 0.3));
-        C.ik(D, 'R', tv3, new V3(0.8, -0.4, 0.3));
-        P.root.updateMatrixWorld(true);
-        headPos(P, tv);
-        C.lookAt(D, T < 22 ? cooler.position : tv, 1);
-      } else {
-        cooler.position.set(-0.3, 0, -1.05); cooler.rotation.set(0, 0.3, 0, 'XYZ');
-        B.props.coolerLid.rotation.x = 0;
-        const close = U.seg(T, 31.4, 32.8) * (1 - U.seg(T, 35.4, 36.4));
-        kneel(D, 0.3 + 0.45 * close);
-        C.place(D, -0.62, 0, 0.12 + close * 0.05, Math.PI / 2 + 0.35);
-        P.root.updateMatrixWorld(true);
-        P.parts.portTip.getWorldPosition(tv);
-        if (T < 31.4) {
-          tv2.copy(tv).add(new V3(0.03, 0.03, 0.06)); tv3.copy(tv).add(new V3(0.03, 0.03, -0.06));
-          C.ik(D, 'L', tv2, new V3(-0.8, -0.5, 0.3));
-          C.ik(D, 'R', tv3, new V3(0.8, -0.5, 0.3));
-          C.lookAt(D, tv, 1);
-        } else {
-          tv2.set(-0.86, 0.6, -0.4); tv3.set(-0.86, 0.6, 0.25);
-          C.ik(D, 'L', tv3, new V3(-0.8, -0.5, 0.3));
-          C.ik(D, 'R', tv2, new V3(0.8, -0.5, 0.3));
-          headPos(P, tv);
-          C.lookAt(D, tv, 1);
-        }
+      if (ctx.struggle) { // pulling against the tape on your wrists
+        P.parts.shL.rotation.z = -0.12 + Math.max(0, U.noise(T * 4)) * 0.15;
+        P.parts.legR.rotation.x += Math.max(0, U.noise(T * 3 + 5)) * 0.12;
       }
+      placeIVStatic(ctx, dt, B.iv.tube.mesh.visible);
+      A.state.monitor.bpm = B.heartBpm;
     },
     shots: [
       {
         name: 'D1', dur: 6.0,
-        enter(ctx) { FX.set('fade', 1); FX.set('bag', 1); FX.set('bagDrop', 1); A.setMuffle(0.85, 0.1); },
+        enter(ctx) { FX.set('fade', 1); FX.set('bag', 1); FX.set('bagDrop', 1); A.setMuffle(0.85, 0.1); ctx.struggle = true; povAgain(ctx); },
         cues: [
           [0.5, () => line('k1', 'Put him in the tub.', 1.8, VOICE.k1)],
           [1.2, () => { A.thud(0.8); FX.shake(0.3); }], [1.6, () => A.rustle(0.3)], [2.0, () => A.clank(0.1)],
@@ -719,13 +711,18 @@
           [5.3, () => { A.rustle(0.3); FX.shake(0.25); }],
         ],
         update(ctx, t, T, dt) {
+          const D = ctx.cast.doctor;
+          ctx.scenes.bath.heartBpm = 128;
+          docStand(D, -0.62, -0.12, Math.PI / 2, 0.05);
+          C.lookAt(D, headPos(ctx.cast.player, tv), 1);
           const ex = { yaw: U.noise(t * 3) * 0.35 * U.inv(2.6, 3.5, t), pitch: U.noise(t * 2.5 + 3) * 0.2 };
-          tv.set(-0.45, 1.9, -1.05);
-          pov(ctx, ctx.cast.player, tv, 6, dt, ex, 1.4, 1.2);
+          pov(ctx, ctx.cast.player, LAMP, 6, dt, ex, 1.4, 1.2);
+          docDone(ctx);
         },
       },
       {
         name: 'D2', dur: 12.5,
+        enter(ctx) { ctx.struggle = true; povAgain(ctx); },
         cues: [
           [0.6, () => A.footstep('tile', 0.6)],
           [1.2, () => line('doctor', 'Shhh... shhh. Don’t fight it.', 3.2, VOICE.doc)],
@@ -742,46 +739,196 @@
           }],
         ],
         update(ctx, t, T, dt) {
-          headPos(ctx.cast.doctor, tv);
-          pov(ctx, ctx.cast.player, tv, 3, dt, { yaw: U.noise(t * 0.8) * 0.05 }, 1.4, 1.2);
+          const D = ctx.cast.doctor, P = ctx.cast.player;
+          ctx.scenes.bath.heartBpm = t < 8 ? 128 : U.lerp(128, 62, U.inv(8, 12, t));
+          docStand(D, -0.62, -0.12, Math.PI / 2, 0.05 + 0.57 * U.seg(t, 0.4, 2.2));
+          C.lookAt(D, headPos(P, tv), 1);
+          D.parts.syringe.visible = t > 6.6 && t < 10.4;
+          if (t > 6.6) {
+            const up = U.seg(t, 7.0, 7.8) * (1 - U.seg(t, 9.4, 9.7));
+            P.parts.neck.getWorldPosition(tv2);
+            tv2.x += 0.12; tv2.y += 0.22 * up + 0.03; tv2.z -= 0.05;
+            C.ik(D, 'R', tv2, POLE_DR, U.seg(t, 6.6, 7.2));
+          }
+          headPos(D, tv);
+          pov(ctx, P, tv, 3, dt, { yaw: U.noise(t * 0.8) * 0.05 }, 1.4, 1.2);
+          docDone(ctx);
+        },
+      },
+      {
+        // NEW: you're out cold. He snaps on his gloves and picks up the scalpel.
+        name: 'S1', dur: 5.6,
+        enter(ctx) {
+          ctx.struggle = false;
+          knockedOut(ctx);
+          FX.set('eyes', 1); FX.set('blur', 0); FX.set('fade', 1); FX.to('fade', 0, 0.9);
+          A.setMuffle(0, 0.6);
+          A.state.breath.on = false; A.state.heart.on = false;
+          A.state.monitor.on = true;
+          A.loopVol('drone', 0.42, 1.5);
+        },
+        cues: [
+          [0.5, () => A.glove()], [0.95, () => A.glove()],
+          [2.5, () => A.clank(0.07)],
+          [3.4, () => A.shing()],
+          [4.0, () => line('doctor', 'Let’s begin.', 1.6, VOICE.doc)],
+          [4.6, () => A.footstep('tile', 0.5)],
+        ],
+        update(ctx, t, T, dt) {
+          const D = ctx.cast.doctor, P = ctx.cast.player;
+          ctx.scenes.bath.heartBpm = 62;
+          const yawTray = U.yawTo(-0.3, -0.2);
+          const yaw = yawTray + U.wrap(Math.PI / 2 - yawTray) * U.seg(t, 4.5, 5.4);
+          docStand(D, -0.22, -0.32, yaw, 0.08 + 0.22 * U.seg(t, 1.3, 2.1) * (1 - U.seg(t, 2.5, 3.1)));
+          if (t < 1.35) { // snapping the gloves on
+            const wig = Math.sin(t * 14) * 0.02;
+            C.ik(D, 'L', docLocal(D, -0.02, 1.02 + wig, -0.3, tv2), POLE_DL);
+            C.ik(D, 'R', docLocal(D, 0.03, 1.02 - wig, -0.3, tv3), POLE_DR);
+            C.lookAt(D, tv2, 0.8);
+          } else if (t < 2.6) { // reaching for the tray
+            C.ik(D, 'R', tv2.set(-0.5, 0.95, -0.52), POLE_DR, U.seg(t, 1.35, 2.0));
+            C.lookAt(D, tv2, 1);
+          } else { // holding the scalpel up to the light
+            D.parts.scalpel.visible = true;
+            docLocal(D, 0.06, 1.5, -0.3, tv2);
+            C.ik(D, 'R', tv2, POLE_DR, 1);
+            C.lookAt(D, t < 4.6 ? tv2 : headPos(P, tv3), 1);
+            D.parts.scalpel.userData.glint.material.opacity = Math.max(0, 1 - Math.abs(t - 3.45) * 4);
+          }
+          const s = t / 5.6;
+          tv4.set(U.lerp(1.28, 1.02, s), U.lerp(1.72, 1.6, s), U.lerp(1.22, 0.98, s));
+          tv5.set(U.lerp(-0.4, -0.55, s), U.lerp(1.15, 1.0, s), U.lerp(-0.45, -0.32, s));
+          lookSmooth(ctx, tv4, tv5, 3, dt);
+          docDone(ctx);
+        },
+      },
+      {
+        // NEW: the surgery, told with his shadow on the tiles
+        name: 'S2', dur: 7.6,
+        enter(ctx) { knockedOut(ctx); ctx.docShadow.on = true; FX.set('fade', 0); scalpelIn(ctx.cast.doctor, 'L'); },
+        exit(ctx) { scalpelIn(ctx.cast.doctor, 'R'); },
+        cues: [
+          [0.1, () => A.loopVol('drone', 0.55, 2.5)],
+          [1.4, () => A.shing()],
+          [4.4, () => { A.stinger(true); A.state.heart.on = true; A.state.heart.bpm = 92; A.state.heart.vol = 0.22; }],
+          [5.4, () => line('doctor', 'Steady... steady...', 1.8, VOICE.doc)],
+          [6.8, () => FX.to('fade', 1, 0.75)],
+        ],
+        update(ctx, t, T, dt) {
+          const D = ctx.cast.doctor, P = ctx.cast.player;
+          ctx.scenes.bath.heartBpm = t < 4.4 ? 62 : U.lerp(62, 108, U.inv(4.4, 6.4, t));
+          docStand(D, -0.66, -0.62, Math.PI / 2, 0.45 + 0.32 * U.seg(t, 0.5, 2.6));
+          D.parts.scalpel.visible = true;
+          P.root.updateMatrixWorld(true);
+          P.parts.gauze.getWorldPosition(tv3); tv3.y += 0.07;
+          docLocal(D, -0.2, 2.02, -0.22, tv2); // scalpel raised high
+          const lower = U.seg(t, 2.2, 4.2), stroke = U.seg(t, 4.4, 6.3);
+          tv2.lerp(tv3, lower);
+          tv2.z += (stroke - 0.5) * 0.16 * lower; tv2.y -= 0.02 * stroke;
+          C.ik(D, 'L', tv2, POLE_DL, U.seg(t, 0.3, 1.5));
+          C.ik(D, 'R', tv.set(-0.88, 0.6, -0.95), POLE_DR, U.seg(t, 0.8, 1.8));
+          C.lookAt(D, tv3, 1);
+          D.parts.scalpel.userData.glint.material.opacity = Math.max(0, 1 - Math.abs(t - 1.45) * 4);
+          const s = t / 7.6;
+          tv4.set(U.lerp(0.42, 0.12, s), U.lerp(1.45, 1.4, s), U.lerp(1.25, 0.95, s));
+          tv5.set(-1.6, U.lerp(1.4, 1.28, s), U.lerp(0.2, 0.05, s));
+          lookSmooth(ctx, tv4, tv5, 3, dt);
+          docDone(ctx);
+        },
+      },
+      {
+        // NEW: close on the heart monitor as your pulse spikes
+        name: 'S3', dur: 4.0,
+        enter(ctx) { knockedOut(ctx); ctx.docShadow.on = false; FX.set('fade', 1); FX.to('fade', 0, 0.35); },
+        cues: [
+          [1.7, () => line('doctor', 'There it is...', 1.8, VOICE.doc)],
+          [2.2, () => { A.state.heart.bpm = 70; }],
+          [3.3, () => FX.to('fade', 1, 0.6)],
+          [3.95, () => { FX.set('eyes', 0); A.state.heart.on = false; }],
+        ],
+        update(ctx, t, T, dt) {
+          const B = ctx.scenes.bath, D = ctx.cast.doctor;
+          B.heartBpm = t < 1.5 ? U.lerp(108, 124, t / 1.5) : U.lerp(124, 64, U.inv(1.6, 3.6, t));
+          docStand(D, -0.66, -0.62, Math.PI / 2, 0.75);
+          D.parts.scalpel.visible = true;
+          const mon = B.props.monitor;
+          mon.updateMatrixWorld(true);
+          tv4.set(0.05 - t * 0.01, 0.03, -0.091 - 0.34 + t * 0.025); mon.localToWorld(tv4);
+          tv5.set(0, 0.01, -0.091); mon.localToWorld(tv5);
+          lookSmooth(ctx, tv4, tv5, 6, dt);
+          docDone(ctx);
         },
       },
       {
         name: 'D3', dur: 6.5,
-        enter() { A.state.breath.on = false; },
+        enter(ctx) { povAgain(ctx); A.state.breath.on = false; },
         cues: [
-          [0, () => { FX.to('eyes', 0.62, 1.2); FX.set('blur', 7); FX.to('blur', 3, 2.0); A.setMuffle(0.6, 0.6); A.state.heart.vol = 0.2; }],
+          [0, () => { FX.set('fade', 0); FX.to('eyes', 0.62, 1.2); FX.set('blur', 7); FX.to('blur', 3, 2.0); A.setMuffle(0.6, 0.6); A.state.heart.vol = 0.2; }],
           [1.0, () => line('doctor', 'Beautiful... a perfect match.', 2.6, VOICE.doc)],
           [2.9, () => { A.snap(); }],
           [4.8, () => FX.to('eyes', 0, 1.3)],
         ],
         update(ctx, t, T, dt) {
-          tv.copy(ctx.scenes.bath.props.cooler.position); tv.y += 0.1;
-          pov(ctx, ctx.cast.player, tv, 2.5, dt, null, 1.4, 1.2);
+          const B = ctx.scenes.bath, D = ctx.cast.doctor, P = ctx.cast.player;
+          B.heartBpm = 60;
+          const cooler = B.props.cooler;
+          docStand(D, -0.5, -0.85, 2.35, 0);
+          docLocal(D, 0, 0.6, -0.4, tv);
+          cooler.position.copy(tv); cooler.position.y = 0.6;
+          cooler.rotation.set(-0.35, D.root.rotation.y, 0, 'YXZ');
+          B.props.coolerLid.rotation.x = U.lerp(-1.9, 0, U.seg(t, 2.5, 2.9, U.easeIn));
+          C.ik(D, 'L', docLocal(D, -0.24, 0.66, -0.38, tv2), POLE_DL);
+          C.ik(D, 'R', docLocal(D, 0.24, 0.66, -0.38, tv3), POLE_DR);
+          C.lookAt(D, t < 3.5 ? cooler.position : headPos(P, tv5), 1);
+          tv.copy(cooler.position); tv.y += 0.1;
+          pov(ctx, P, tv, 2.5, dt, null, 1.4, 1.2);
+          docDone(ctx);
         },
       },
       {
-        name: 'D4', dur: 11.5,
+        name: 'D4', dur: 11.9,
         enter(ctx) {
           const P = ctx.cast.player;
+          povAgain(ctx);
           P.parts.port.visible = true; P.parts.gauze.visible = true;
           ctx.scenes.bath.iv.tube.mesh.visible = true;
         },
         cues: [
-          [0, () => { FX.to('eyes', 0.7, 1.2); FX.set('blur', 6); FX.to('blur', 2.5, 2.5); A.setMuffle(0.45, 0.6); }],
-          [2.2, () => { A.clank(0.25); A.click(0.35, 0.15); A.lockTurn(); FX.shake(0.2); }],
-          [2.7, () => A.hiss()],
-          [3.2, () => line('doctor', 'There. This line is the only thing keeping you alive now.', 3.4, VOICE.doc)],
-          [6.9, () => line('doctor', 'Don’t try to pull it out. Without the right tool... you’ll bleed out in seconds.', 3.8, VOICE.doc)],
-          [10.2, () => line('doctor', 'Sweet dreams.', 1.4, VOICE.doc)],
-          [10.9, (ctx) => { A.click(0.4); ctx.scenes.bath.workPower = 0; A.state.monitor.on = false; }],
+          [0, () => { FX.set('fade', 0); FX.to('eyes', 0.7, 1.2); FX.set('blur', 6); FX.to('blur', 2.5, 2.5); A.setMuffle(0.45, 0.6); }],
+          [1.6, () => { A.drill(0.45); FX.shake(0.15); }],
+          [2.25, () => { A.drill(0.3); FX.shake(0.12); }],
+          [2.7, () => { A.clank(0.25); A.click(0.35, 0.15); A.lockTurn(); FX.shake(0.2); }],
+          [3.1, () => A.hiss()],
+          [3.6, () => line('doctor', 'There. This line is the only thing keeping you alive now.', 3.4, VOICE.doc)],
+          [7.3, () => line('doctor', 'Don’t try to pull it out. Without the right tool... you’ll bleed out in seconds.', 3.8, VOICE.doc)],
+          [10.6, () => line('doctor', 'Sweet dreams.', 1.4, VOICE.doc)],
+          [11.3, (ctx) => { A.click(0.4); ctx.scenes.bath.workPower = 0; A.state.monitor.on = false; }],
         ],
         update(ctx, t, T, dt) {
-          const P = ctx.cast.player;
-          if (t < 6.4) { P.parts.portTip.getWorldPosition(tv); tv.y -= 0.02; } else headPos(ctx.cast.doctor, tv);
+          const B = ctx.scenes.bath, D = ctx.cast.doctor, P = ctx.cast.player;
+          B.heartBpm = 60;
+          const cooler = B.props.cooler;
+          cooler.position.set(-0.3, 0, -1.05); cooler.rotation.set(0, 0.3, 0, 'XYZ');
+          B.props.coolerLid.rotation.x = 0;
+          const close = U.seg(t, 6.8, 8.2) * (1 - U.seg(t, 10.8, 11.8));
+          C.rest(D);
+          D.parts.scalpel.visible = false; D.parts.syringe.visible = false;
+          kneel(D, 0.3 + 0.45 * close);
+          C.place(D, -0.62, 0, 0.12 + close * 0.05, Math.PI / 2 + 0.35);
+          P.root.updateMatrixWorld(true);
+          P.parts.portTip.getWorldPosition(tv);
+          if (t < 6.8) {
+            tv2.copy(tv).add(tv4.set(0.03, 0.03, 0.06)); tv3.copy(tv).add(tv4.set(0.03, 0.03, -0.06));
+            C.ik(D, 'L', tv2, POLE_DL); C.ik(D, 'R', tv3, POLE_DR);
+            C.lookAt(D, tv, 1);
+          } else {
+            C.ik(D, 'L', tv3.set(-0.86, 0.6, 0.25), POLE_DL); C.ik(D, 'R', tv2.set(-0.86, 0.6, -0.4), POLE_DR);
+            C.lookAt(D, headPos(P, tv5), 1);
+          }
+          if (t < 6.8) { P.parts.portTip.getWorldPosition(tv); tv.y -= 0.02; } else headPos(D, tv);
           pov(ctx, P, tv, 2.2, dt, null, 1.4, 1.25);
-          const fluid = U.inv(2.7, 5.0, t);
-          ctx.scenes.bath.iv.tube.mesh.material.opacity = 0.45 + 0.45 * fluid;
+          B.iv.tube.mesh.material.opacity = 0.45 + 0.45 * U.inv(3.1, 5.4, t);
+          docDone(ctx);
         },
       },
       {
@@ -795,7 +942,9 @@
           [4.0, () => FX.to('fade', 1, 0.9)],
         ],
         update(ctx, t, T, dt) {
+          ctx.cast.doctor.root.visible = t < 0.5;
           pov(ctx, ctx.cast.player, tv.set(0.15, 2.6, 0.1), 1.5, dt, null, 1.4, 1.2);
+          docDone(ctx);
         },
       },
     ],

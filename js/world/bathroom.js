@@ -275,6 +275,38 @@
       lbl.rotation.y = Math.PI;
       K.boxMM(cooler, -0.08, 0.36, -0.03, 0.08, 0.38, 0.03, K.lam(0x222222));
 
+      // ---- things you can pick up (they glint so you can spot them) ----
+      const pickups = [];
+      function pickup(id, label, x, z, build) {
+        const g = new THREE.Group();
+        g.position.set(x, 0, z);
+        scene.add(g);
+        build(g);
+        const glint = K.glow(g, 0xfff2d0, 0.16, 0, 0.03, 0, 0);
+        const hit = K.box(g, 0.34, 0.14, 0.34, K.basic(0xffffff), 0, 0.05, 0);
+        hit.visible = false;
+        const it = { name: id, label, pickup: id, meshes: [hit], group: g, glint, taken: false };
+        pickups.push(it);
+        return it;
+      }
+      const dull = K.phong(0x9aa0a4, { shininess: 60, specular: 0x888888 });
+      pickup('fork', 'Bent Fork', 0.52, -0.55, (g) => {
+        g.rotation.y = 0.9;
+        K.box(g, 0.014, 0.004, 0.12, dull, 0, 0.003, 0.05);
+        K.box(g, 0.03, 0.004, 0.03, dull, 0, 0.003, -0.025);
+        [-0.011, -0.004, 0.004, 0.011].forEach((x, i) => {
+          const t = K.box(g, 0.0035, 0.004, 0.045, dull, x, 0.004, -0.06);
+          t.rotation.y = i === 1 ? 0.3 : i === 3 ? -0.2 : 0;
+        });
+      });
+      pickup('scrap', 'Scrap Metal', -0.12, -1.1, (g) => {
+        g.rotation.y = -0.25;
+        const rust = K.lam(0x7a5a46, { map: T.metal() });
+        K.box(g, 0.2, 0.004, 0.035, rust, 0, 0.003, 0);
+        const bent = K.box(g, 0.07, 0.004, 0.032, rust, 0.125, 0.012, 0.004);
+        bent.rotation.z = 0.25;
+      });
+
       // ---- interaction targets ----
       const interactables = [
         { name: 'door', meshes: [door, knob], label: 'Door' },
@@ -301,12 +333,15 @@
       scene.add(iv.group);
       scene.add(iv.tube.mesh);
       interactables.push({ name: 'iv', meshes: [iv.bag, iv.fluid, iv.label], label: 'IV bag' });
+      pickups.forEach((p) => interactables.push(p));
 
       const B = {
         scene, iv, colliders, interactables,
         bounds: { x0: X0, x1: X1, z0: Z0, z1: Z1 },
         props: { tray, trayItems, cooler, coolerLid, monitor, cart, lampStand, scalpel, doorPivot, surgery, tubCenter },
-        lights: { bulb, work, moon, hemi },
+        lights: { bulb, work, moon, hemi }, pickups,
+        take(it) { it.taken = true; it.group.visible = false; },
+        resetPickups() { pickups.forEach((p) => { p.taken = false; p.group.visible = true; }); },
         mode: 'surgery', bulbPower: 1, workPower: 1, heartBpm: 80, ecgX: 0, ecgPhase: 0,
         setMode(mode) {
           B.mode = mode;
@@ -362,6 +397,7 @@
           lampGlow.material.opacity = B.workPower;
           lens.material.color.setScalar(0.2 + 0.8 * B.workPower);
           if (surgery.visible) B.drawMonitor(dt);
+          pickups.forEach((p, i) => { p.glint.material.opacity = Math.pow(Math.max(0, Math.sin(t * 1.7 + i * 2.1)), 12) * 0.9; });
           monGlow.material.opacity = 0.25;
           iv.tick(dt, t);
         },

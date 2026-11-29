@@ -205,22 +205,29 @@
 
         // what are we looking at?
         scan(cam) {
+          cam.updateMatrixWorld();
           raycaster.setFromCamera({ x: 0, y: 0 }, cam);
           const hits = raycaster.intersectObjects(pl.targets, false);
-          let it = null;
-          if (hits.length) it = pl.meshMap.get(hits[0].object) || null;
+          let it = null, hit = null;
+          for (let i = 0; i < hits.length; i++) {
+            const cand = pl.meshMap.get(hits[i].object);
+            if (cand && cand.taken) continue; // already picked up
+            it = cand || null; hit = hits[i];
+            break;
+          }
           if (it !== pl.focus) {
             pl.focus = it;
-            G.FX.prompt(it ? 'Examine ' + it.label : null);
+            G.FX.prompt(it ? (it.pickup ? 'Pick up ' : 'Examine ') + it.label : null);
           }
-          pl.focusPoint = hits.length ? hits[0].point.clone() : null;
+          pl.focusPoint = hit ? hit.point.clone() : null;
         },
 
         interact() {
           if (!pl.focus) return null;
           if (pl.focusPoint && pl.focus.name !== 'port') { pl.reachTarget = pl.focusPoint; pl.reach = 1; }
-          return pl.focus.name;
+          return pl.focus;
         },
+        clearFocus() { pl.focus = null; G.FX.prompt(null); },
         deactivate() { pl.active = false; pl.enabled = false; G.FX.prompt(null); G.Audio.stopLoop('roll', 0.2); },
       };
       return pl;

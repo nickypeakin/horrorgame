@@ -11,7 +11,7 @@
   const $ = (id) => document.getElementById(id);
 
   // ---------- screens ----------
-  const SCREENS = ['loading', 'splash', 'title-screen', 'pause-screen', 'settings-screen', 'controls-screen', 'click-to-play'];
+  const SCREENS = ['loading', 'splash', 'title-screen', 'pause-screen', 'settings-screen', 'controls-screen', 'click-to-play', 'inventory-screen'];
   let backTo = 'title-screen';
   function show(id) {
     SCREENS.forEach((s) => { $(s).hidden = s !== id; });
@@ -71,6 +71,8 @@
     hideAll();
     FX.reset();
     game.flags = {};
+    G.Inventory.reset();
+    scenes.bath.resetPickups();
     game.state = 'cutscene';
     skipShow = 5;
     director.start(0);
@@ -81,7 +83,7 @@
     FX.to('letterbox', 0, 0.6);
     FX.hud(true);
     FX.skip(false);
-    FX.hint('<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp; <kbd>Mouse</kbd> look &nbsp; <kbd>E</kbd> examine &nbsp; <kbd>C</kbd> crouch &nbsp; <kbd>Shift</kbd> hurry &nbsp; <kbd>Esc</kbd> pause', 9);
+    FX.hint('<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp; <kbd>Mouse</kbd> look &nbsp; <kbd>E</kbd> examine &nbsp; <kbd>I</kbd> inventory &nbsp; <kbd>C</kbd> crouch &nbsp; <kbd>Shift</kbd> hurry &nbsp; <kbd>Esc</kbd> pause', 9);
     if (!I.locked) show('click-to-play');
   }
   function skipCutscene() {
@@ -142,9 +144,44 @@
     port: () => { A.clank(0.06); return 'It’s screwed into my chest. The valve has a strange little keyhole. I’d need some kind of special tool to get it out.'; },
   };
   function examine() {
-    const name = player.interact();
-    if (!name || !LINES[name]) return;
-    FX.message(LINES[name](), 4.6);
+    const it = player.interact();
+    if (!it) return;
+    if (it.pickup) { pickUp(it); return; }
+    if (!LINES[it.name]) return;
+    FX.message(LINES[it.name](), 4.6);
+  }
+  function pickUp(it) {
+    const added = G.Inventory.add(it.pickup);
+    if (!added) { FX.message('No room for that. Move things around in your inventory.', 3); return; }
+    scenes.bath.take(it);
+    player.clearFocus();
+    A.rustle(0.3); A.clank(0.06);
+    let text = 'Picked up the ' + it.label + '.';
+    if (!game.flags.invHint) { game.flags.invHint = true; text += ' Press I to look at your inventory.'; }
+    if (G.Inventory.has('fork') && G.Inventory.has('scrap')) text = 'A fork and a strip of metal. If I bend them right... maybe I could pick that lock.';
+    FX.message(text, 4.6);
+  }
+
+  // ---------- inventory ----------
+  function openInventory() {
+    if (game.state !== 'play') return;
+    game.state = 'inventory';
+    I.exitLock();
+    FX.prompt(null);
+    G.InvUI.show();
+    show('inventory-screen');
+    A.rustle(0.25);
+  }
+  function closeInventory() {
+    if (game.state !== 'inventory') return;
+    G.InvUI.hide();
+    game.state = 'play';
+    hideAll();
+    A.rustle(0.15);
+    if (!game.dragMode) {
+      I.requestLock();
+      setTimeout(() => { if (game.state === 'play' && !I.locked) show('click-to-play'); }, 350);
+    }
   }
 
   // ---------- UI wiring ----------
@@ -166,6 +203,8 @@
     $('btn-skip').addEventListener('click', () => { A.uiClick(); if (game.pausedFrom === 'cutscene') { A.resume(); $('app').classList.remove('paused'); game.state = 'cutscene'; hideAll(); skipCutscene(); } });
     document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => { A.uiClick(); show(backTo); }));
     $('btn-reset').addEventListener('click', () => { A.uiClick(); S.reset(); S.buildUI($('settings-list')); });
+    $('btn-inv-close').addEventListener('click', () => { A.uiClick(); closeInventory(); });
+    G.InvUI.init();
     $('click-to-play').addEventListener('click', () => {
       I.requestLock();
       setTimeout(() => { if (I.locked) hideAll(); }, 250);
@@ -186,6 +225,10 @@
       } else if (game.state === 'play') {
         if (e.code === 'KeyP' || (e.code === 'Escape' && !I.locked)) pause();
         if (e.code === 'KeyE' || e.code === 'KeyF') examine();
+        if (e.code === 'KeyI' || e.code === 'Tab') openInventory();
+      } else if (game.state === 'inventory') {
+        if (e.code === 'KeyI' || e.code === 'Tab' || e.code === 'Escape') closeInventory();
+        if (e.code === 'KeyR') G.InvUI.rotate();
       } else if (game.state === 'paused' && (e.code === 'KeyP')) resume();
       else if (game.state === 'splash' && (e.code === 'Enter' || e.code === 'Space')) $('splash').click();
     };
@@ -235,6 +278,8 @@
       if (skipHold >= 1.2 && game.state === 'cutscene') { skipHold = 0; skipCutscene(); }
     } else if (game.state === 'play') {
       player.update(dt, I);
+    } else if (game.state === 'inventory') {
+      G.InvUI.tick(dt);
     }
     if (running) {
       scenes[activeKey].update(dt, simTime);
@@ -273,7 +318,7 @@
       camera, scenes, cast, player,
       pov: { yaw: 0, pitch: 0 }, camLook: new THREE.Vector3(), lastStep: 0,
       outfits: {
-        hoodie: { shirt: 0x5d6678, shirtMap: G.Tex.cloth('#a4aab4', 4), sleeve: 'long' },
+        hoodie: { shirt: 0x5d6678, shirtMap: G.Tex.cloth('#a4aab4', 4), sleeve: 'long', hood: true },
         tank: { shirt: 0xffffff, shirtMap: G.Tex.tank(), sleeve: 'none' },
       },
       setScene(k) { activeKey = k; },

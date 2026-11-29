@@ -404,6 +404,18 @@
     A.tone({ freq: 50, freqEnd: 90, glide: 0.6, vol: 0.25, decay: 0.3, when: 0.55, type: 'sawtooth', filter: 'lowpass', ff: 300 });
   };
   S.carDoor = function () { S.thud(0.7); S.click(0.2, 0.01); };
+  S.drill = function (dur) {
+    A.tone({ freq: 380, freqEnd: 460, glide: dur, type: 'sawtooth', vol: 0.07, attack: 0.04, hold: dur, release: 0.12, filter: 'bandpass', ff: 1500, Q: 2.5 });
+    A.tone({ freq: 190, type: 'square', vol: 0.035, attack: 0.04, hold: dur, release: 0.12, filter: 'lowpass', ff: 700 });
+  };
+  S.glove = function (when) {
+    A.noise({ filter: 'highpass', freq: 2500, vol: 0.28, decay: 0.012, when });
+    A.tone({ freq: 900, freqEnd: 300, vol: 0.08, decay: 0.02, when });
+  };
+  S.shing = function () {
+    A.tone({ freq: 3100, freqEnd: 4400, glide: 0.3, vol: 0.05, attack: 0.01, decay: 0.25 });
+    A.noise({ filter: 'highpass', freq: 6000, vol: 0.05, attack: 0.01, decay: 0.08 });
+  };
   S.splash = function () { A.noise({ filter: 'bandpass', freq: 1200, Q: 0.6, vol: 0.2, decay: 0.12 }); };
 
   // Gibberish speech. Voiced (muffled kidnappers) or whispered (the Doctor).

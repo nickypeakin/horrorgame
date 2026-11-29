@@ -130,6 +130,48 @@
     return removed;
   };
 
+  // Fake hard shadow: copies of a character's meshes flattened onto a wall plane,
+  // as seen from a point light. Cheap and works on every quality setting.
+  // plane: { normal: Vector3, d } where normal·p + d = 0.
+  K.planarShadow = function (scene, root, plane, opacity) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0x000000, transparent: true, opacity: opacity == null ? 0.72 : opacity, depthWrite: false, fog: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8,
+      stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp,
+    });
+    const pairs = [];
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      const m = new THREE.Mesh(o.geometry, mat);
+      m.matrixAutoUpdate = false; m.frustumCulled = false; m.renderOrder = 2;
+      scene.add(m);
+      pairs.push([o, m]);
+    });
+    const S = new THREE.Matrix4(), n = plane.normal, d = plane.d;
+    const shown = (o) => { for (let p = o; p; p = p.parent) { if (!p.visible) return false; if (p === root) return true; } return true; };
+    const sh = {
+      on: false, mat,
+      update(L) {
+        const dot = n.x * L.x + n.y * L.y + n.z * L.z + d;
+        S.set(
+          dot - L.x * n.x, -L.x * n.y, -L.x * n.z, -L.x * d,
+          -L.y * n.x, dot - L.y * n.y, -L.y * n.z, -L.y * d,
+          -L.z * n.x, -L.z * n.y, dot - L.z * n.z, -L.z * d,
+          -n.x, -n.y, -n.z, dot - d);
+        root.updateMatrixWorld(true);
+        pairs.forEach(([o, m]) => {
+          m.visible = sh.on && shown(o);
+          if (!m.visible) return;
+          m.matrix.multiplyMatrices(S, o.matrixWorld);
+          m.matrixWorldNeedsUpdate = true;
+        });
+      },
+      hide() { sh.on = false; pairs.forEach(([, m]) => { m.visible = false; }); },
+    };
+    sh.hide();
+    return sh;
+  };
+
   // Simple flicker generator: returns 0..1 brightness
   K.flicker = function (t, seed, calm) {
     if (G.Settings.get('reduceFlashing')) return 0.85 + 0.05 * Math.sin(t * 2 + seed);

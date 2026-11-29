@@ -218,6 +218,53 @@ input[type="range"]:focus-visible { outline: 2px solid var(--rust); outline-offs
 .keys dt { white-space: nowrap; }
 .keys dd { margin: 0; color: var(--ash); font-size: 15px; line-height: 1.4; }
 
+/* ---------- inventory ---------- */
+.inv {
+  --cell: clamp(46px, min(9vw, 11vh), 86px);
+  width: min(980px, 100%); max-height: calc(100% - 16px); overflow-y: auto; display: flex; flex-direction: column;
+  background: var(--panel); border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
+}
+.inv-keys { font-family: var(--font-ui); font-size: 13px; letter-spacing: 0.08em; color: var(--ash); align-self: center; }
+.inv-body { display: flex; flex-wrap: wrap; gap: 22px; padding: 20px 22px 22px; }
+.inv-left { display: flex; flex-direction: column; gap: 8px; }
+.inv-grid {
+  position: relative; width: calc(var(--cell) * 6); height: calc(var(--cell) * 4);
+  display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(4, 1fr);
+  background: #0d0b09; border: 1px solid rgba(217, 209, 192, 0.22);
+  box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.9);
+}
+.inv-cell { border: 1px solid rgba(217, 209, 192, 0.06); background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.025), transparent 70%); }
+.inv-count { margin: 0; font-family: var(--font-ui); font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ash); }
+.inv-item {
+  position: absolute; padding: 0; margin: 0; cursor: grab; overflow: hidden; touch-action: none;
+  border: 1px solid rgba(184, 116, 63, 0.45); background: linear-gradient(160deg, rgba(60, 52, 44, 0.85), rgba(22, 19, 16, 0.92));
+  box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.45); transition: box-shadow 0.12s ease;
+}
+.inv-item img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; display: block; }
+.inv-item img.rot { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(90deg); }
+.inv-item:hover, .inv-item:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--bone); }
+.inv-item.sel { box-shadow: inset 0 0 0 2px var(--rust), 0 0 18px rgba(184, 116, 63, 0.35); }
+.inv-item.dragging { cursor: grabbing; z-index: 5; opacity: 0.92; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8), inset 0 0 0 2px var(--bone); }
+.inv-tag {
+  position: absolute; left: 4px; bottom: 3px; right: 4px; font-family: var(--font-ui); font-size: 11px; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--bone); text-shadow: 0 1px 2px #000; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.inv-drop { position: absolute; pointer-events: none; z-index: 1; }
+.inv-drop.ok { background: rgba(120, 170, 110, 0.22); outline: 1px solid rgba(150, 200, 140, 0.6); }
+.inv-drop.bad { background: rgba(150, 35, 26, 0.3); outline: 1px solid rgba(200, 60, 50, 0.7); }
+.inv-side { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.inv-status { display: flex; align-items: center; gap: 12px; padding: 10px; background: #060504; border: 1px solid var(--line); }
+.inv-status canvas { width: 160px; height: 51px; flex: 0 0 auto; }
+.inv-cond { display: flex; flex-direction: column; gap: 2px; }
+.inv-side .label { font-family: var(--font-ui); font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--ash); }
+.cond { font-family: var(--font-ui); font-size: 22px; letter-spacing: 0.12em; text-transform: uppercase; color: #d98a3a; }
+.inv-held { display: flex; gap: 12px; align-items: flex-start; padding: 10px; border: 1px dashed rgba(217, 209, 192, 0.2); }
+.inv-held img { width: 54px; height: 54px; flex: 0 0 auto; }
+.inv-held strong { display: block; font-family: var(--font-ui); font-weight: 400; font-size: 17px; letter-spacing: 0.06em; color: var(--bone); }
+.inv-held p { margin: 2px 0 0; font-size: 13px; line-height: 1.4; color: var(--ash); }
+.inv-detail h3 { margin: 0 0 6px; font-family: var(--font-type); font-weight: 400; font-size: 20px; color: var(--bone); }
+.inv-detail p { margin: 0; font-size: 15px; line-height: 1.5; color: #bdb5a5; max-width: 40ch; }
+
 @media (max-width: 560px) {
   .set-row { grid-template-columns: 1fr; }
   .keys { grid-template-columns: 1fr; gap: 4px; }

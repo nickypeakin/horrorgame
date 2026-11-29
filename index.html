@@ -101,12 +101,45 @@
         <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Walk (you drag the IV stand with you)</dd>
         <dt><kbd>Mouse</kbd></dt><dd>Look around. Look down to see your body and the tube.</dd>
         <dt><kbd>&larr;</kbd><kbd>&uarr;</kbd><kbd>&rarr;</kbd><kbd>&darr;</kbd></dt><dd>Look with the keyboard (good for trackpads)</dd>
-        <dt><kbd>E</kbd> or <kbd>F</kbd></dt><dd>Examine what you are looking at</dd>
+        <dt><kbd>E</kbd> or <kbd>F</kbd></dt><dd>Examine or pick up what you are looking at</dd>
+        <dt><kbd>I</kbd> or <kbd>Tab</kbd></dt><dd>Open your inventory (bigger things take more space)</dd>
         <dt><kbd>C</kbd></dt><dd>Crouch (hold)</dd>
         <dt><kbd>Shift</kbd></dt><dd>Hurry (hold)</dd>
         <dt><kbd>Esc</kbd> or <kbd>P</kbd></dt><dd>Pause</dd>
         <dt><kbd>Space</kbd></dt><dd>Hold during a cutscene to skip it</dd>
       </dl>
+    </div>
+  </section>
+
+  <section id="inventory-screen" class="screen dim" hidden>
+    <div class="inv">
+      <header class="panel-head">
+        <h2 class="screen-title">Inventory</h2>
+        <div class="panel-actions">
+          <span class="inv-keys">Drag to move &middot; <kbd>R</kbd> turn &middot; <kbd>I</kbd> close</span>
+          <button type="button" class="ghost strong" id="btn-inv-close">Close</button>
+        </div>
+      </header>
+      <div class="inv-body">
+        <div class="inv-left">
+          <div id="inv-grid" class="inv-grid"></div>
+          <p id="inv-count" class="inv-count"></p>
+        </div>
+        <aside class="inv-side">
+          <div class="inv-status">
+            <canvas id="inv-ecg" width="220" height="70"></canvas>
+            <div class="inv-cond"><span class="label">Condition</span><span class="cond">Caution</span></div>
+          </div>
+          <div class="inv-held">
+            <img id="inv-iv-icon" alt="">
+            <div><span class="label">Left hand</span><strong>IV stand</strong><p>Chained to your chest. It goes everywhere you go and takes no space.</p></div>
+          </div>
+          <div class="inv-detail">
+            <h3 id="inv-name"></h3>
+            <p id="inv-desc"></p>
+          </div>
+        </aside>
+      </div>
     </div>
   </section>
 
@@ -134,6 +167,7 @@
 <script src="js/world/vaninterior.js"></script>
 <script src="js/world/bathroom.js"></script>
 <script src="js/player/player.js"></script>
+<script src="js/player/inventory.js"></script>
 <script src="js/cutscene/director.js"></script>
 <script src="js/cutscene/intro.js"></script>
 <script src="js/main.js"></script>

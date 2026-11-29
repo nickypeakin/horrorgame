@@ -12,12 +12,17 @@ A first-person horror game in the style of the old survival-horror classics, mad
    - Two masked men jump out, grab you and pull a burlap **bag over your head**. You see and hear everything through the bag.
    - **The ride.** Muffled voices in the back of the van, then a drive down a forest road (the title appears here), then a rough dirt track.
    - **The abandoned house in the woods.** They drag you up the porch. The door creaks open on its own.
-   - **The bathtub.** The bag gets ripped off and a work lamp blinds you. *The Doctor* sedates you. You drift in and out: a red cooler labelled **HUMAN ORGAN FOR TRANSPLANT**, then a metal **pipe locked into your chest**, connected to an **IV bag**. *"Don't try to pull it out. Without the right tool... you'll bleed out in seconds."* The door locks.
+   - **The bathtub.** The bag gets ripped off and a work lamp blinds you. *The Doctor* sedates you with a syringe.
+   - **The surgery** (seen while you're out cold): he snaps on his gloves and lifts a scalpel to the light, then his giant shadow on the tiles raises the blade and leans over you while the heart monitor races. Nothing gory is shown on screen.
+   - You drift in and out: a red cooler labelled **HUMAN ORGAN FOR TRANSPLANT**, then the whine of a drill as a metal **pipe is locked into your chest** and connected to an **IV bag**. *"Don't try to pull it out. Without the right tool... you'll bleed out in seconds."* The door locks.
    - **Some time later.** You wake up in the tub, look down at the port in your chest, sit up, stand, and grab the IV stand.
 3. **Playable bathroom.** You're locked in.
    - The **IV stand rolls with you** on its squeaky wheels, held in your left hand. It doesn't take up an inventory slot. Its bag sways when you move.
    - **Full body.** Look down to see your chest with the locked port, the tube, your arm on the pole and your legs. Your legs walk when you move.
    - **Examine things** with <kbd>E</kbd>: the door, the window, the mirror, the sink, the toilet, the tub, the tray, the IV bag and the port in your own chest. Examining the locked door updates the objective to *"Find something to pick the lock"*, which sets up the next part.
+   - **Inventory** (<kbd>I</kbd> or <kbd>Tab</kbd>): a 6 x 4 grid where bigger things take more squares. Drag items to move them and press <kbd>R</kbd> (or right-click) to turn them sideways. It also shows your condition and the IV stand in your left hand, which takes no space.
+   - **Pickups:** a **Bent Fork** (1 x 2) near the toilet and a strip of **Scrap Metal** (2 x 1) by the radiator. They glint so you can spot them. Crafting them into a lock pick is the next step.
+4. **Characters** are built from smooth, rounded shapes: curved bodies, tapered arms and legs, hands, shoes, noses and ears.
 
 ## Settings
 
@@ -37,7 +42,8 @@ Settings are saved in the browser. Head bob and camera shake also apply during t
 |---|---|
 | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Walk |
 | Mouse (or arrow keys) | Look |
-| <kbd>E</kbd> / <kbd>F</kbd> | Examine |
+| <kbd>E</kbd> / <kbd>F</kbd> | Examine / pick up |
+| <kbd>I</kbd> / <kbd>Tab</kbd> | Inventory (<kbd>R</kbd> turns an item) |
 | <kbd>C</kbd> (hold) | Crouch |
 | <kbd>Shift</kbd> (hold) | Hurry |
 | <kbd>Esc</kbd> / <kbd>P</kbd> | Pause |
@@ -61,6 +67,7 @@ js/core/              util, settings menu, Web Audio sound, canvas textures, scr
 js/world/             the sets: street, forest + house, van interior, bathroom, the van,
                       the IV stand + tube, the characters (you, two kidnappers, the Doctor)
 js/player/player.js   first-person controller, visible body, IV-stand following, examine
+js/player/inventory.js  grid inventory: item sizes, drag and drop, rotating, the inventory screen
 js/cutscene/          director.js (timeline engine) and intro.js (the whole opening cutscene)
 js/main.js            game states, menus, main loop
 ```
@@ -71,7 +78,6 @@ While testing, the browser console has shortcuts: `Game.debug.jump('D2')` jumps 
 
 ## Ideas for the next parts
 
-- **Inventory grid** where bigger items take more squares (the IV stand stays separate).
-- **Scrap + fork → lock pick** crafting, then a lock-picking mini-game on the bathroom door.
+- **Scrap + fork → lock pick** crafting in the inventory, then a lock-picking mini-game on the bathroom door.
 - The rest of the house: hallway, the Doctor's room (the lit upstairs window), the basement.
 - The special item that finally unlocks the port in your chest.
