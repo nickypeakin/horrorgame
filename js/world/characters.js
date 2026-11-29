@@ -185,11 +185,11 @@
     }, opts);
 
     const mats = {
-      skin: K.lam(o.skin),
+      skin: K.lam(o.skin, { map: T.skin() }),
       torso: K.lam(o.shirt, { map: o.shirtMap }),
-      upperArm: K.lam(o.sleeve === 'none' ? o.skin : o.shirt, { map: o.sleeve === 'none' ? null : o.shirtMap }),
-      lowerArm: K.lam(o.sleeve === 'long' ? o.shirt : o.skin, { map: o.sleeve === 'long' ? o.shirtMap : null }),
-      hand: K.lam(o.glove != null ? o.glove : o.skin),
+      upperArm: K.lam(o.sleeve === 'none' ? o.skin : o.shirt, { map: o.sleeve === 'none' ? T.skin() : o.shirtMap }),
+      lowerArm: K.lam(o.sleeve === 'long' ? o.shirt : o.skin, { map: o.sleeve === 'long' ? o.shirtMap : T.skin() }),
+      hand: K.lam(o.glove != null ? o.glove : o.skin, { map: o.glove != null ? null : T.skin() }),
       pants: K.lam(o.pants, { map: T.cloth('#8a8a8a', 2) }),
       shoes: K.lam(o.shoes),
     };

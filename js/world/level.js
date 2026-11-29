@@ -78,7 +78,7 @@
   G.Level = function (scene) {
     const L = {
       scene, colliders: [], floors: [], stairs: [], interactables: [], anims: [], fixtures: [], cams: [],
-      rooms: [], doors: [], nodes: [], noises: [], pool: [], tickers: [], time: 0, adj: [],
+      rooms: [], doors: [], nodes: [], noises: [], pool: [], tickers: [], time: 0, adj: [], solids: [],
     };
 
     // ---------- solid things ----------
@@ -94,6 +94,7 @@
       obj.updateMatrixWorld(true);
       _box.setFromObject(obj);
       const p = pad == null ? 0.02 : pad;
+      L.solids.push(_box.clone()); // (used for the soft shadows under furniture)
       return L.collider(_box.min.x - p, _box.min.z - p, _box.max.x + p, _box.max.z + p, _box.min.y - 0.35, _box.max.y - 0.05, wall);
     };
     L.collide = function (p, r) {

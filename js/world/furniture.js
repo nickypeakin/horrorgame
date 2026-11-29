@@ -7,19 +7,22 @@
   let M = null;
   function mats() {
     if (M) return M;
-    const grain = (c, s) => K.lam(c, { map: T.cloth('#b8ae9c', s || 30) });
+    const GM = G.Mat;
+    const brick = K.lam(0xb08070, { map: T.brick(), bumpMap: T.brick(), bumpScale: 0.005 }); brick.userData.tile = 1.0;
     M = {
-      walnut: grain(0x5a3c28, 30), oak: grain(0x86603e, 31), pine: grain(0xa48660, 32), paint: grain(0xd6d0bc, 33),
-      green: grain(0x55654c, 34), inner: K.lam(0x2a1e16),
-      beige: K.lam(0xc4b89a, { map: T.cloth('#d8ccb0', 35) }), red: K.lam(0x7a2a24, { map: T.cloth('#a05048', 36) }),
-      floral: K.lam(0xffffff, { map: T.variant(T.wallpaper('rose'), 0.8, 0.8) }), olive: K.lam(0x5a5a3a, { map: T.cloth('#8a8a6a', 37) }),
-      mattress: K.lam(0xd2c8b4, { map: T.apron() }), sheet: K.lam(0xe2ddd2, { map: T.apron() }), blanket: K.lam(0x6a4a5a, { map: T.cloth('#9a7a8a', 38) }),
-      steel: K.phong(0xb0b6ba, { shininess: 70, specular: 0x777777 }), dark: K.mats.darkMetal, chrome: K.mats.chrome,
-      rust: K.lam(0x6e5240, { map: T.metal() }), black: K.lam(0x141414), brass: K.phong(0xb08a3a, { shininess: 90, specular: 0x886633 }),
-      porcelain: K.phong(0xdcd8cc, { shininess: 50 }), brick: K.lam(0x9a6a58, { map: T.brick() }), glass: K.mats.glass,
+      // real wood grain, old paint, fabrics, metal (see textures3.js); each knows its real size
+      walnut: GM.wood('walnut'), oak: GM.wood('oak'), pine: GM.wood('pine'), paint: GM.painted('#d6d0bc'),
+      green: GM.painted('#5d6e52'), inner: GM.wood('dark'),
+      beige: GM.fabric('tweed'), red: GM.fabric('velvet'),
+      floral: K.lam(0xffffff, { map: T.variant(T.wallpaper('rose'), 0.8, 0.8) }), olive: GM.fabric('corduroy'),
+      mattress: GM.ticking(), sheet: GM.fabric('linen'), blanket: GM.knit('#7a5068'),
+      steel: GM.steel(), dark: GM.steel('dark'), chrome: K.mats.chrome,
+      rust: GM.rust(), black: K.lam(0x141414), brass: K.phong(0xb08a3a, { shininess: 90, specular: 0x886633 }),
+      porcelain: K.phong(0xdcd8cc, { shininess: 50 }), brick, glass: K.mats.glass,
       paper: K.lam(0xd8cfb4), ash: K.lam(0x2a2826), white: K.lam(0xe8e6e0),
-      books: [0x5a2020, 0x203a5a, 0x2a4a2a, 0x6a5a30, 0x3a2a40, 0x7a6a50].map((c) => K.lam(c)),
-      cream: K.lam(0xd8ccb0), toy: [0xb04040, 0x4060a0, 0xd0a030, 0x40904a].map((c) => K.lam(c)),
+      books: [0, 1, 2, 3, 4, 5].map(() => GM.spines()),
+      cream: K.lam(0xd8ccb0), toy: ['#b04040', '#4060a0', '#d0a030', '#40904a'].map((c) => GM.painted(c)),
+      leather: GM.fabric('leather'),
     };
     return M;
   }
@@ -295,7 +298,7 @@
     const g = grp(parent, x, y, z, ry);
     const W = o.w || 2.4, n = Math.round(W / 0.6);
     K.rbox(g, W, 0.86, 0.58, m.green, 0, 0.43, 0);
-    K.rbox(g, W + 0.04, 0.04, 0.62, K.lam(0xc8c0a8, { map: T.concrete() }), 0, 0.88, 0.01);
+    K.rbox(g, W + 0.04, 0.04, 0.62, G.Mat.steel(), 0, 0.88, 0.01); // worn steel counter top
     const parts = [];
     for (let i = 0; i < n; i++) {
       const px = -W / 2 + 0.3 + i * 0.6;
@@ -306,7 +309,7 @@
         tap.rotation.x = 0.4;
       }
       if (o.stoveAt === i) {
-        K.rbox(g, 0.58, 0.9, 0.6, K.lam(0xd8d4c8), px, 0.45, 0.01);
+        K.rbox(g, 0.58, 0.9, 0.6, G.Mat.enamel('#d8d4c8'), px, 0.45, 0.01);
         [[-0.13, -0.12], [0.13, -0.12], [-0.13, 0.12], [0.13, 0.12]].forEach(([bx, bz]) => K.cyl(g, 0.07, 0.07, 0.015, m.black, px + bx, 0.91, bz, 12));
         K.rbox(g, 0.5, 0.36, 0.01, K.mats.glass, px, 0.42, 0.315);
         continue;
@@ -324,7 +327,7 @@
   F.fridge = function (L, parent, x, y, z, ry, o) {
     const m = mats();
     const g = grp(parent, x, y, z, ry);
-    const body = K.lam(0xd8d2c0, { map: T.cloth('#e0dccc', 40) });
+    const body = G.Mat.enamel('#ddd8c6');
     K.rbox(g, 0.75, 1.75, 0.04, body, 0, 0.88, -0.33);
     [-0.355, 0.355].forEach((px) => K.rbox(g, 0.04, 1.75, 0.7, body, px, 0.88, 0));
     K.rbox(g, 0.75, 0.04, 0.7, body, 0, 1.73, 0); K.rbox(g, 0.75, 0.1, 0.7, body, 0, 0.05, 0);
@@ -363,7 +366,7 @@
   F.toyChest = function (L, parent, x, y, z, ry, o) {
     const m = mats();
     const g = grp(parent, x, y, z, ry);
-    K.rbox(g, 0.8, 0.42, 0.45, m.toy[1], 0, 0.21, 0);
+    K.rbox(g, 0.8, 0.42, 0.45, m.toy[1], 0, 0.21, 0, 0, 0.03);
     const piv = grp(g, 0, 0.42, -0.22); piv.userData.dynamic = true;
     const lid = K.rbox(piv, 0.82, 0.05, 0.47, m.toy[2], 0, 0.025, 0.235);
     const it = L.hinge({ pivot: piv, meshes: [lid], axis: 'x', angle: -1.6, label: 'Toy chest', locked: o && o.locked, anchor: lid });
@@ -398,7 +401,7 @@
     const m = mats();
     const g = grp(parent, x, y, z, ry);
     const cols = o.cols || 3, rows = o.rows || 2, W = cols * 0.75;
-    K.rbox(g, W + 0.1, rows * 0.7 + 0.15, 2.0, K.lam(0x9aa4a6, { map: T.metal() }), 0, (rows * 0.7) / 2 + 0.35, -1.06);
+    K.rbox(g, W + 0.1, rows * 0.7 + 0.15, 2.0, m.steel, 0, (rows * 0.7) / 2 + 0.35, -1.06);
     const drawers = [];
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const px = -W / 2 + 0.375 + c * 0.75, py = 0.6 + r * 0.7;
@@ -416,7 +419,7 @@
   F.fuseBox = function (L, parent, x, y, z, ry) {
     const m = mats();
     const g = grp(parent, x, y, z, ry);
-    K.rbox(g, 0.7, 0.9, 0.16, K.lam(0x5a6066, { map: T.metal() }), 0, 1.45, 0);
+    K.rbox(g, 0.7, 0.9, 0.16, m.dark, 0, 1.45, 0);
     K.plane(g, 0.34, 0.12, K.lam(0xffffff, { map: T.label(['DANGER', 'HIGH VOLTAGE'], '#d8b020', '#111', 256, 96) }), 0, 1.95, 0.081);
     const slots = [];
     for (let i = 0; i < 4; i++) {
@@ -437,7 +440,7 @@
   F.generator = function (L, parent, x, y, z, ry) {
     const m = mats();
     const g = grp(parent, x, y, z, ry);
-    K.rbox(g, 1.1, 0.7, 0.6, K.lam(0x7a2a20, { map: T.metal() }), 0, 0.45, 0);
+    K.rbox(g, 1.1, 0.7, 0.6, G.Mat.painted('#7a2a20'), 0, 0.45, 0);
     K.cyl(g, 0.22, 0.22, 0.6, m.rust, 0.3, 0.6, 0, 12).rotation.x = Math.PI / 2;
     K.rbox(g, 1.2, 0.1, 0.7, m.dark, 0, 0.05, 0);
     for (let i = 0; i < 6; i++) K.rbox(g, 0.02, 0.5, 0.55, m.dark, -0.4 + i * 0.08, 0.45, 0);
@@ -571,7 +574,7 @@
   };
   F.washer = function (L, parent, x, y, z, ry) {
     const g = grp(parent, x, y, z, ry);
-    K.rbox(g, 0.62, 0.86, 0.6, K.lam(0xd8d4c8, { map: T.cloth('#e0dccc', 42) }), 0, 0.43, 0);
+    K.rbox(g, 0.62, 0.86, 0.6, G.Mat.enamel('#d8d4c8'), 0, 0.43, 0);
     const p = K.cyl(g, 0.2, 0.2, 0.02, K.mats.glass, 0, 0.45, 0.305, 18); p.rotation.x = Math.PI / 2;
     const r = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.025, 6, 18), mats().chrome); r.position.set(0, 0.45, 0.31); g.add(r);
     L.solid(g, 0.02);
@@ -584,7 +587,7 @@
     const m = mats();
     const g = grp(parent, x, y, z, ry);
     const W = 1.4, H = 0.85, D = 0.72, t = 0.06;
-    const white = K.lam(0xd4d0c0, { map: T.cloth('#e0dccc', 43) });
+    const white = G.Mat.enamel('#d4d0c0');
     const liner = K.lam(0x8a979c);
     K.rbox(g, W, 0.08, D, white, 0, 0.04, 0);
     K.rbox(g, W, H, t, white, 0, H / 2, -D / 2 + t / 2); K.rbox(g, W, H, t, white, 0, H / 2, D / 2 - t / 2);
@@ -613,7 +616,7 @@
     K.rbox(g, 0.16, 0.1, 0.04, m.dark, W / 2 - 0.25, H + 0.1, D / 2 + 0.0);
     K.cyl(g, 0.01, 0.01, 0.25, m.chrome, W / 2 - 0.25, H + 0.1, D / 2 + 0.06, 6).rotation.x = Math.PI / 2;
     // pegboard + tools
-    const peg = K.lam(0x9a7a52, { map: T.cloth('#b8986c', 44) });
+    const peg = G.Mat.painted('#8a6e4c');
     K.rbox(g, W, 0.9, 0.02, peg, 0, H + 0.75, -D / 2 + 0.01);
     const tool = (w, h, mat, px, py, rz) => { const b = K.rbox(g, w, h, 0.02, mat, px, H + py, -D / 2 + 0.035); b.rotation.z = rz || 0; return b; };
     tool(0.04, 0.3, m.chrome, -0.7, 0.75, 0.1); tool(0.12, 0.04, m.dark, -0.7, 0.9);  // hammer
@@ -630,7 +633,7 @@
     const m = mats();
     const g = grp(parent, x, y, z, 0);
     const b = grp(g, 0, 0, 0);
-    const mtl = mat || K.lam(0x2a4a6a, { map: T.metal() });
+    const mtl = mat || G.Mat.painted('#2a4a6a');
     K.cyl(b, 0.29, 0.29, 0.88, mtl, 0, 0.44, 0, 16);
     [0.2, 0.62].forEach((ry) => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.292, 0.012, 4, 20), mtl); r.rotation.x = Math.PI / 2; r.position.y = ry; b.add(r); });
     K.cyl(b, 0.27, 0.27, 0.01, m.dark, 0, 0.885, 0, 16);
@@ -649,7 +652,7 @@
   F.rollerDoor = function (parent, x, y, z, ry, w, h, d) {
     const m = mats();
     const g = grp(parent, x, y, z, ry);
-    const metal = K.lam(0x8a8e88, { map: T.metal() });
+    const metal = G.Mat.steel();
     const n = Math.round(h / 0.3), D = d || 0.05;
     const panels = [];
     for (let i = 0; i < n; i++) panels.push(K.rbox(g, w, h / n - 0.01, D, metal, 0, (i + 0.5) * (h / n), 0, 0, 0.02));
@@ -673,7 +676,7 @@
   F.wheelchair = function (L, parent, x, y, z, ry) {
     const m = mats();
     const g = grp(parent, x, y, z, ry);
-    const seat = K.lam(0x3a2e2a);
+    const seat = m.leather;
     K.rbox(g, 0.46, 0.05, 0.44, seat, 0, 0.5, 0);
     K.rbox(g, 0.46, 0.45, 0.04, seat, 0, 0.8, -0.22); K.rbox(g, 0.46, 0.45, 0.04, seat, 0, 0.8, -0.22).rotation.x = -0.12;
     const wg = new THREE.TorusGeometry(0.29, 0.018, 6, 22);

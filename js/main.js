@@ -519,12 +519,14 @@
         _v.copy(cc.position); _v.y -= 2.2;
         house.cull(_v);
         pig.ch.root.visible = pigShown();
+        pig.blob.visible = pig.ch.root.visible;
         renderer.setRenderTarget(monitorRT[i]);
         renderer.render(sc, cc);
         renderer.setRenderTarget(null);
       }
       house.cull(lightRef);
       pig.ch.root.visible = pigShown();
+      pig.blob.visible = pig.ch.root.visible;
     }
     const cam = game.state === 'cctv' ? house.L.cams[cctvIndex].cam : camera;
     G.Post.render(renderer, sc, cam);

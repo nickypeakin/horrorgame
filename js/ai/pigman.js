@@ -24,6 +24,10 @@
       const ch = cast.pig;
       scene.add(ch.root);
       ch.root.visible = false;
+      // soft shadow on the floor under him
+      const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.8), new THREE.MeshBasicMaterial({ color: 0x000000, map: G.Tex.softShadow(), transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+      blob.rotation.x = -Math.PI / 2; blob.renderOrder = 1; blob.visible = false;
+      scene.add(blob);
       const S = G.Settings;
       const me = {
         ch, state: 'dormant', pos: new V3(), yaw: 0, path: [], target: null, wait: 0, phase: 0, speed: 0,
@@ -151,6 +155,7 @@
           // body
           ch.root.position.copy(me.pos);
           ch.root.rotation.y = me.yaw;
+          blob.position.set(me.pos.x, me.pos.y + 0.012, me.pos.z); blob.rotation.z = me.yaw;
           C.rest(ch);
           const run = me.speed > 1.7 ? 1 : 0;
           me.phase += me.speed * dt * (Math.PI * 2 / (run ? 1.8 : 1.4));
@@ -173,6 +178,7 @@
           if (me.gruntT <= 0) { me.gruntT = me.state === 'chase' ? 1.8 : 7 + Math.random() * 8; grunt(L.hear(me.pos)); }
         },
       };
+      Object.defineProperty(me, 'blob', { value: blob });
       return me;
     },
   };

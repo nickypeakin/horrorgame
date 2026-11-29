@@ -39,7 +39,7 @@
       const hemi = new THREE.HemisphereLight(0x3a4250, 0x14100c, 0.32);
       scene.add(hemi);
 
-      const wallMat = K.lam(0xffffff, { map: T.bathWall() });
+      const wallMat = K.lam(0xffffff, { map: T.bathWall(), bumpMap: T.bathWall(), bumpScale: 0.004 });
       // Wall rectangle with world-aligned UVs so tiles line up across pieces.
       function rect(face, a0, a1, y0, y1) {
         const w = a1 - a0, h = y1 - y0;
@@ -70,9 +70,11 @@
       rect('front', X0, 0.2, 0, H); rect('front', 1.0, X1, 0, H); rect('front', 0.2, 1.0, 2.05, H);
       rect('left', Z0, Z1, 0, H); rect('right', Z0, Z1, 0, H);
 
-      const floor = K.plane(scene, X1 - X0, Z1 - Z0, K.lam(0xffffff, { map: T.variant(T.bathFloor(), 1.6, 1.4) }), 0, 0, 0);
+      const bfl = T.variant(T.bathFloor(), 1.6, 1.4);
+      const floor = K.plane(scene, X1 - X0, Z1 - Z0, K.phong(0xffffff, { map: bfl, bumpMap: bfl, bumpScale: 0.004, shininess: 40, specular: 0x262626 }), 0, 0, 0);
       floor.rotation.x = -Math.PI / 2;
-      const ceil = K.plane(scene, X1 - X0, Z1 - Z0, K.lam(0xffffff, { map: T.variant(T.ceiling(), 1.6, 1.4) }), 0, H, 0);
+      const bce = T.variant(T.ceiling(), 1.6, 1.4);
+      const ceil = K.plane(scene, X1 - X0, Z1 - Z0, K.lam(0xffffff, { map: bce, bumpMap: bce, bumpScale: 0.002 }), 0, H, 0);
       ceil.rotation.x = Math.PI / 2;
 
       // trims
@@ -129,7 +131,7 @@
       K.cyl(scene, 0.012, 0.012, 0.12, chrome, 1.55, 0.92, -0.35, 8);
       const sp2 = K.cyl(scene, 0.01, 0.012, 0.1, chrome, 1.5, 0.97, -0.35, 8); sp2.rotation.z = Math.PI / 2;
       K.cyl(scene, 0.018, 0.018, 0.4, rustMetal, 1.5, 0.45, -0.25, 6);
-      const cabinet = K.boxMM(scene, 1.5, 1.1, -0.66, X1, 1.82, -0.04, K.lam(0x58584f));
+      const cabinet = K.boxMM(scene, 1.5, 1.1, -0.66, X1, 1.82, -0.04, G.Mat.painted('#5e5e54'));
       const mirror = K.plane(scene, 0.56, 0.66, K.phong(0xffffff, { map: T.mirror(), shininess: 120, specular: 0x777777 }), 1.498, 1.46, -0.35);
       mirror.rotation.y = -Math.PI / 2;
 
@@ -176,7 +178,7 @@
       const doorPivot = new THREE.Group();
       doorPivot.position.set(1.0, 0, Z1 - 0.03);
       scene.add(doorPivot);
-      const doorMat = K.lam(0x7a6450, { map: T.wood() });
+      const doorMat = K.lam(0x7a6450, { map: T.wood(), bumpMap: T.wood(), bumpScale: 0.004 });
       const door = K.rbox(doorPivot, 0.8, 2.03, 0.045, doorMat, -0.4, 1.015, 0);
       const knob = K.sphere(doorPivot, 0.03, K.phong(0x8a7a4a, { shininess: 70 }), -0.72, 0.95, -0.05, 10, 8);
       K.rbox(doorPivot, 0.05, 0.14, 0.01, K.phong(0x6a5a3a), -0.72, 0.92, -0.027);

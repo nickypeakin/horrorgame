@@ -953,6 +953,7 @@
   // ---------------- ACT 5: waking up ----------------
   function wakeSetup(ctx) {
     ctx.setScene('bath');
+    if (ctx.docShadow) ctx.docShadow.hide(); // (skipping mid-surgery used to leave his shadow on the wall)
     const B = ctx.scenes.bath, { player: P } = ctx.cast;
     B.scene.add(P.root);
     hideCast(ctx);

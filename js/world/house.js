@@ -91,24 +91,28 @@
   // ---------- material sets (shared so the merge pass can batch them) ----------
   const mcache = {};
   function mat(key, fn) { return mcache[key] || (mcache[key] = fn()); }
-  function paperMat(style) { return mat('p' + style, () => K.lam(0xffffff, { map: T.wallpaper(style) })); }
+  // (bumpMap = the same picture: dark lines like grout, plank gaps and peeling edges read as dents)
+  const lamB = (color, t, bump) => K.lam(color, { map: t, bumpMap: t, bumpScale: bump });
+  const glossy = (t, bump, shine, spec) => K.phong(0xffffff, { map: t, bumpMap: t, bumpScale: bump, shininess: shine, specular: spec });
+  function paperMat(style) { return mat('p' + style, () => lamB(0xffffff, T.wallpaper(style), 0.0025)); }
   function wainMat(kind) {
-    if (kind === 'tile') return mat('wtile', () => K.lam(0xffffff, { map: T.tileWall() }));
-    return mat('w' + kind, () => K.lam(0xffffff, { map: T.wainscot(kind === 'dark' ? 'dark' : null) }));
+    if (kind === 'tile') return mat('wtile', () => glossy(T.tileWall(), 0.004, 45, 0x2a2a2a));
+    return mat('w' + kind, () => lamB(0xffffff, T.wainscot(kind === 'dark' ? 'dark' : null), 0.005));
   }
   function floorMat(kind) {
-    if (kind === 'checker') return mat('fchk', () => K.lam(0xffffff, { map: T.bathFloor() }));
-    if (kind === 'concrete') return mat('fcon', () => K.lam(0x8a8880, { map: T.concrete() }));
-    return mat('f' + kind, () => K.lam(0xffffff, { map: T.woodFloor(kind === 'woodDark' ? 'dark' : kind === 'woodGrey' ? 'grey' : null) }));
+    if (kind === 'checker') return mat('fchk', () => glossy(T.bathFloor(), 0.004, 40, 0x262626));
+    if (kind === 'concrete') return mat('fcon', () => lamB(0x8a8880, T.concrete(), 0.006));
+    // old varnished floorboards: a faint sheen where the lamps hit them
+    return mat('f' + kind, () => glossy(T.woodFloor(kind === 'woodDark' ? 'dark' : kind === 'woodGrey' ? 'grey' : null), 0.005, 24, 0x1e1e1e));
   }
-  const trimMat = () => mat('trim', () => K.lam(0xd0c9b4, { map: T.cloth('#d8d2c0', 50) }));
-  const darkTrim = () => mat('trimd', () => K.lam(0x4a3426, { map: T.cloth('#8a7a68', 51) }));
-  const ceilMat = () => mat('ceil', () => K.lam(0xffffff, { map: T.ceiling() }));
-  const baseWall = () => mat('bwall', () => K.lam(0xffffff, { map: T.basementWall() }));
-  const baseCeil = () => mat('bceil', () => K.lam(0x707070, { map: T.concrete() }));
-  const sidingMat = () => mat('siding', () => K.lam(0xb8bcb0, { map: T.siding() }));
-  const doorMat = () => mat('door', () => K.lam(0xffffff, { map: T.paintedDoor() }));
-  const metalDoorMat = () => mat('mdoor', () => K.lam(0x8a8e8c, { map: T.metal() }));
+  const trimMat = () => G.Mat.painted('#d0c9b4');
+  const darkTrim = () => G.Mat.wood('walnut');
+  const ceilMat = () => mat('ceil', () => lamB(0xffffff, T.ceiling(), 0.002));
+  const baseWall = () => mat('bwall', () => lamB(0xffffff, T.basementWall(), 0.005));
+  const baseCeil = () => mat('bceil', () => lamB(0x707070, T.concrete(), 0.004));
+  const sidingMat = () => mat('siding', () => lamB(0xb8bcb0, T.siding(), 0.004));
+  const doorMat = () => mat('door', () => lamB(0xffffff, T.paintedDoor(), 0.003));
+  const metalDoorMat = () => G.Mat.steel('dark');
   const boardMat = () => mat('board', () => K.lam(0x8a7458, { map: T.planks() }));
 
   G.House = {
@@ -221,6 +225,7 @@
         tgt.add(m);
       }
 
+      const wallPieces = [];
       L.rooms.forEach((room) => {
         tgt = groups[room.id];
         const s = room.spec;
@@ -237,6 +242,7 @@
           if (cur < A1) pieces.push([cur, A1]);
           pieces.forEach(([a0, a1]) => wallCollider(face, room, a0, a1));
           if (s.skip) return;
+          if (!s.outdoor) pieces.forEach(([a0, a1]) => wallPieces.push({ room, face, a0, a1 }));
           const wallM = s.outdoor ? sidingMat() : s.base ? (s.tiles ? wainMat('tile') : baseWall()) : paperMat(s.paper);
           const wainY = s.wain === 'tile' ? 1.25 : 0.95;
           const trim = s.wain === 'dark' ? darkTrim() : trimMat();
@@ -350,7 +356,7 @@
 
       // ---------- stairs (landing down to the foyer) ----------
       const m = F.mats();
-      const stepMat = floorMat('woodDark');
+      const stepMat = G.Mat.wood('walnut');
       const stairU = new THREE.Group(); root.add(stairU);
       L.stair(0.6, 2.0, 5.0, 10.6, UP, GR);
       for (let i = 0; i < 16; i++) {
@@ -380,7 +386,7 @@
 
       // front door (chained shut)
       const fpiv = new THREE.Group(); fpiv.position.set(-0.6, GR, 12.99); groups.foyer.add(fpiv);
-      const fpanel = K.rbox(fpiv, 1.2, 2.28, 0.07, mat('fdoor', () => K.lam(0x5a4230, { map: T.wood() })), 0.6, 1.14, 0, 0, 0.015);
+      const fpanel = K.rbox(fpiv, 1.2, 2.28, 0.07, mat('fdoor', () => lamB(0x5a4230, T.wood(), 0.004)), 0.6, 1.14, 0, 0, 0.015);
       for (let i = 0; i < 6; i++) { const lk = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.012, 5, 10), m.dark); lk.position.set(0.25 + i * 0.12, 1.05 + Math.sin(i) * 0.05, -0.06); lk.rotation.y = i % 2 ? Math.PI / 2 : 0; fpiv.add(lk); }
       K.rbox(fpiv, 0.12, 0.14, 0.05, m.brass, 0.62, 0.92, -0.08);
       L.collider(-0.6, 12.9, 0.6, 13.15, GR - 0.35, GR + 2.3, true);
@@ -634,7 +640,7 @@
       note('power', bench, -0.3, 0.91, 0.0, 0.3);
       F.shelf(L, root, 8.6, UP, 7.7, -Math.PI / 2, { w: 1.2, seed: 9, mat: m.dark });
       // the back of the morgue's body fridge sticks out into this room
-      K.rbox(groups.control, 2.42, 1.9, 2.08, K.lam(0x9aa4a6, { map: T.metal() }), 6.1, UP + 0.95, 7.76, 0, 0.04);
+      K.rbox(groups.control, 2.42, 1.9, 2.08, G.Mat.steel(), 6.1, UP + 0.95, 7.76, 0, 0.04);
       K.rbox(groups.control, 0.9, 0.5, 0.06, m.dark, 6.1, UP + 1.25, 6.7);
       for (let i = 0; i < 4; i++) K.cyl(root, 0.05, 0.05, 2.6, m.rust, 3.6 + i * 0.15, UP + 1.3, 3.95, 8);
       K.cyl(root, 0.06, 0.06, 4.4, m.rust, 6.1, UP + 2.45, 3.95, 8).rotation.z = Math.PI / 2;
@@ -880,7 +886,7 @@
       corpse('curl', root, 2.05, GR, -16.95, 0, { shirt: 0x6a6a5a, seed: 6, port: true });
       K.rbox(root, 0.7, 0.08, 1.0, m.mattress, 3.8, GR + 0.09, -16.95);
       note('pig', root, 0.9, GR, -15.5, 1.1);
-      F.drum(L, root, 1.0, GR, -17.2); F.drum(L, root, 0.95, GR, -16.55, K.lam(0x7a2a20, { map: T.metal() }));
+      F.drum(L, root, 1.0, GR, -17.2); F.drum(L, root, 0.95, GR, -16.55, G.Mat.painted('#7a2a20'));
       F.tires(L, root, -4.25, GR, -15.4, 4);
       F.hook(root, 1.0, GR + 2.98, -13.2, 1.1); F.hook(root, 1.0, GR + 2.98, -14.0, 0.85);
       const oil = K.lam(0x0a0806, { transparent: true, opacity: 0.55, depthWrite: false });
@@ -924,7 +930,7 @@
       buildOutside();
       function buildOutside() {
         const sid = sidingMat();
-        const found = mat('found', () => K.lam(0x7a766c, { map: T.concrete() }));
+        const found = mat('found', () => lamB(0x7a766c, T.concrete(), 0.006));
         // Outline of a floor: the outside edges of all its rooms grown by 0.15 m (so wall gaps close up)
         function outline(rooms, pad) {
           const cs = 0.05;
@@ -1008,11 +1014,11 @@
         }));
         // outside of the garage door and the front door
         F.rollerDoor(ext, -2.0, GR, -17.72, Math.PI, 2.8, 2.45, 0.05);
-        K.rbox(ext, 1.2, 2.28, 0.05, mat('fdoor', () => K.lam(0x5a4230, { map: T.wood() })), 0, GR + 1.14, 13.17);
+        K.rbox(ext, 1.2, 2.28, 0.05, mat('fdoor', () => lamB(0x5a4230, T.wood(), 0.004)), 0, GR + 1.14, 13.17);
 
         // ---------- roofs ----------
-        const shMat = (w, l) => mat('sh' + w.toFixed(1) + 'x' + l.toFixed(1), () => K.lam(0x9a9a98, { map: T.variant(T.shingles(), w / 1.4, l / 1.4) }));
-        const plankMat = (w, l) => mat('pk' + w.toFixed(1) + 'x' + l.toFixed(1), () => K.lam(0x8a7458, { map: T.variant(T.planks(), w / 1.6, l / 1.6) }));
+        const shMat = (w, l) => mat('sh' + w.toFixed(1) + 'x' + l.toFixed(1), () => { const t = T.variant(T.shingles(), w / 1.4, l / 1.4); return lamB(0x9a9a98, t, 0.006); });
+        const plankMat = (w, l) => mat('pk' + w.toFixed(1) + 'x' + l.toFixed(1), () => { const t = T.variant(T.planks(), w / 1.6, l / 1.6); return lamB(0x8a7458, t, 0.005); });
         function slabZ(x0, x1, zA, yA, zB, yB, mt, th) { // a sloped slab rising along z
           const len = Math.hypot(zB - zA, yB - yA), w = x1 - x0;
           const b = K.box(ext, w, th || 0.14, len, mt || shMat(w, len), (x0 + x1) / 2, (yA + yB) / 2, (zA + zB) / 2);
@@ -1120,6 +1126,69 @@
         const r = L.rooms.find((rm) => cc.x >= rm.x0 - 0.05 && cc.x <= rm.x1 + 0.05 && cc.z >= rm.z0 - 0.05 && cc.z <= rm.z1 + 0.05 && cc.y >= rm.y - 0.3 && cc.y <= rm.y + rm.h + 0.3);
         if (r) groups[r.id].add(o); else unsorted.push(o);
       });
+
+      // ---------- soft shadows under furniture + darker corners (fake ambient occlusion) ----------
+      buildShadows();
+      function buildShadows() {
+        const quads = {};
+        const add = (id, kind, pts) => {
+          const q = ((quads[id] = quads[id] || { s: { p: [], i: [] }, a: { p: [], i: [] } }))[kind];
+          const b = q.p.length / 3;
+          pts.forEach((pt) => q.p.push(pt[0], pt[1], pt[2]));
+          q.i.push(b, b + 1, b + 2, b, b + 2, b + 3);
+        };
+        // under each piece of furniture that stands on a floor
+        const inRoom = (x, z, y) => L.rooms.find((r) => !r.spec.skip && x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1 && Math.abs(y - r.y) < 0.3);
+        const shadow = (x0, z0, x1, z1, y, grow) => {
+          const r = inRoom((x0 + x1) / 2, (z0 + z1) / 2, y);
+          if (!r) return;
+          x0 = Math.max(r.x0, x0 - grow); z0 = Math.max(r.z0, z0 - grow); x1 = Math.min(r.x1, x1 + grow); z1 = Math.min(r.z1, z1 + grow);
+          if (x1 - x0 < 0.05 || z1 - z0 < 0.05) return;
+          const yy = r.y + 0.009;
+          add(r.id, 's', [[x0, yy, z0], [x1, yy, z0], [x1, yy, z1], [x0, yy, z1]]);
+        };
+        L.solids.forEach((b) => {
+          const h = b.max.y - b.min.y;
+          if (h < 0.12 || h > 3.2) return;
+          shadow(b.min.x, b.min.z, b.max.x, b.max.z, b.min.y, 0.06 + Math.min(0.2, h * 0.08));
+        });
+        shadow(-3.05, -16.15, -0.95, -10.64, GR, 0.25); // the van
+        // where walls meet the floor and the ceiling
+        const W = 0.32, Hh = 0.3;
+        wallPieces.forEach(({ room, face, a0, a1 }) => {
+          const y0 = room.y + 0.005, y1 = room.y + room.h - 0.005, id = room.id;
+          // point on the wall at distance a along it and offset d into the room, height y
+          const P = (a, d, y) => {
+            if (face === 'n') return [a, y, room.z0 + d];
+            if (face === 's') return [a, y, room.z1 - d];
+            if (face === 'w') return [room.x0 + d, y, a];
+            return [room.x1 - d, y, a];
+          };
+          add(id, 'a', [P(a0, 0.004, y0), P(a1, 0.004, y0), P(a1, W, y0), P(a0, W, y0)]); // floor next to the wall
+          add(id, 'a', [P(a0, 0.004, y0), P(a1, 0.004, y0), P(a1, 0.004, y0 + Hh), P(a0, 0.004, y0 + Hh)]); // bottom of the wall
+          add(id, 'a', [P(a0, 0.004, y1), P(a1, 0.004, y1), P(a1, 0.004, y1 - Hh * 0.8), P(a0, 0.004, y1 - Hh * 0.8)]); // top of the wall
+          add(id, 'a', [P(a0, 0.004, y1), P(a1, 0.004, y1), P(a1, W * 0.8, y1), P(a0, W * 0.8, y1)]); // ceiling next to the wall
+        });
+        const base = { color: 0x000000, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 };
+        const sMat = new THREE.MeshBasicMaterial(Object.assign({ map: T.softShadow(), opacity: 0.62 }, base));
+        const aMat = new THREE.MeshBasicMaterial(Object.assign({ map: T.aoFade(), opacity: 0.42 }, base));
+        Object.keys(quads).forEach((id) => {
+          [['s', sMat], ['a', aMat]].forEach(([k, mtl]) => {
+            const q = quads[id][k];
+            if (!q.p.length) return;
+            const geo = new THREE.BufferGeometry();
+            const uv = new Float32Array((q.p.length / 3) * 2);
+            for (let i = 0; i < uv.length; i += 8) uv.set([0, 0, 1, 0, 1, 1, 0, 1], i);
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3));
+            geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+            geo.setIndex(q.i);
+            geo.computeBoundingSphere();
+            const mesh = new THREE.Mesh(geo, mtl);
+            mesh.renderOrder = 1;
+            groups[id].add(mesh);
+          });
+        });
+      }
 
       // ---------- static geometry -> a few big meshes per room ----------
       L.interactables.forEach((it) => it.meshes.forEach((mm) => { mm.userData.keep = true; }));

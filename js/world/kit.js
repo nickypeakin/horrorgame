@@ -15,14 +15,34 @@
     rubber: K.lam(0x121212),
   };
 
-  K.boxGeo = function (w, h, d) {
-    const k = w + '|' + h + '|' + d;
-    return geoCache[k] || (geoCache[k] = new THREE.BoxGeometry(w, h, d));
+  // Box-mapped UVs in metres: every face shows the texture at its real size (tile = metres per
+  // repeat), with u running along the face's longer side so wood grain follows boards and legs.
+  // Works on BoxGeometry (any segment count): its vertices come face by face (+x,-x,+y,-y,+z,-z).
+  function boxUV(geo, w, h, d, tile) {
+    const P = geo.attributes.position, UV = geo.attributes.uv;
+    const per = P.count / 6, ext = [w, h, d], p = [0, 0, 0];
+    const off = (w * 13.7 + h * 7.3 + d * 3.1) % 1; // different sized boxes start at different spots
+    for (let i = 0; i < P.count; i++) {
+      const ax = Math.floor(Math.floor(i / per) / 2), a = (ax + 1) % 3, b = (ax + 2) % 3;
+      p[0] = P.getX(i); p[1] = P.getY(i); p[2] = P.getZ(i);
+      const ua = ext[a] >= ext[b] ? a : b, va = ua === a ? b : a;
+      UV.setXY(i, p[ua] / tile + off, p[va] / tile + off * 0.7);
+    }
+    UV.needsUpdate = true;
+    return geo;
+  }
+  const tileOf = (mat) => (mat && !Array.isArray(mat) && mat.userData && mat.userData.tile) || 0;
+  K.boxGeo = function (w, h, d, tile) {
+    const k = w + '|' + h + '|' + d + '|' + (tile || 0);
+    if (geoCache[k]) return geoCache[k];
+    const g = new THREE.BoxGeometry(w, h, d);
+    if (tile) boxUV(g, w, h, d, tile);
+    return (geoCache[k] = g);
   };
 
   // Box centered at x,y,z
   K.box = function (parent, w, h, d, mat, x, y, z, ry) {
-    const m = new THREE.Mesh(K.boxGeo(w, h, d), mat);
+    const m = new THREE.Mesh(K.boxGeo(w, h, d, tileOf(mat)), mat);
     m.position.set(x || 0, y || 0, z || 0);
     if (ry) m.rotation.y = ry;
     if (parent) parent.add(m);
@@ -30,11 +50,11 @@
   };
   // Box with softly rounded edges and corners (smooth normals, so it shades round, not blocky).
   // r = edge radius in metres (auto: a few cm, never more than 30% of the thinnest side).
-  K.rboxGeo = function (w, h, d, r) {
+  K.rboxGeo = function (w, h, d, r, tile) {
     if (r == null) r = Math.min(0.03, Math.min(w, h, d) * 0.3);
     r = Math.min(r, Math.min(w, h, d) * 0.49);
-    if (r < 0.002) return K.boxGeo(w, h, d);
-    const k = 'r' + w + '|' + h + '|' + d + '|' + r;
+    if (r < 0.002) return K.boxGeo(w, h, d, tile);
+    const k = 'r' + w + '|' + h + '|' + d + '|' + r + '|' + (tile || 0);
     if (geoCache[k]) return geoCache[k];
     const g = new THREE.BoxGeometry(1, 1, 1, 3, 3, 3);
     const P = g.attributes.position, N = g.attributes.normal;
@@ -47,11 +67,12 @@
       P.setXYZ(i, s(x) * hx + n.x * r, s(y) * hy + n.y * r, s(z) * hz + n.z * r);
       N.setXYZ(i, n.x, n.y, n.z);
     }
+    if (tile) boxUV(g, w, h, d, tile);
     g.computeBoundingSphere();
     return (geoCache[k] = g);
   };
   K.rbox = function (parent, w, h, d, mat, x, y, z, ry, r) {
-    const m = new THREE.Mesh(K.rboxGeo(w, h, d, r), mat);
+    const m = new THREE.Mesh(K.rboxGeo(w, h, d, r, tileOf(mat)), mat);
     m.position.set(x || 0, y || 0, z || 0);
     if (ry) m.rotation.y = ry;
     if (parent) parent.add(m);
@@ -62,7 +83,13 @@
     return K.box(parent, x1 - x0, y1 - y0, z1 - z0, mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
   };
   K.cyl = function (parent, rt, rb, h, mat, x, y, z, seg) {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 12), mat);
+    const geo = new THREE.CylinderGeometry(rt, rb, h, seg || 12);
+    const tile = tileOf(mat);
+    if (tile) { // texture runs along the length at its real size (grain up a table leg)
+      const P = geo.attributes.position, UV = geo.attributes.uv, r = (rt + rb) / 2;
+      for (let i = 0; i < P.count; i++) UV.setXY(i, P.getY(i) / tile, (Math.atan2(P.getZ(i), P.getX(i)) * r) / tile);
+    }
+    const m = new THREE.Mesh(geo, mat);
     m.position.set(x || 0, y || 0, z || 0);
     if (parent) parent.add(m);
     return m;
