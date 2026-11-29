@@ -21,22 +21,23 @@ A first-person horror game in the style of the old survival-horror classics, mad
    - **Full body.** Look down to see your chest with the locked port, the tube, your arm on the pole and your legs. Your legs walk when you move.
    - **Examine things** with <kbd>E</kbd>: the window, the mirror, the sink, the toilet, the tub, the tray, the IV bag and the port in your own chest.
    - Find the **Bent Fork** and **Scrap Metal**, **Combine** them in the inventory into a **lockpick**, then **hold E** on the door to pick the lock.
-4. **The house** (Granny's house, two floors, 21 rooms plus a balcony). Opening the bathroom door wakes up the kidnapper.
+4. **The house** (Granny's house, two floors, 20 rooms plus a balcony). Opening the bathroom door wakes up the kidnapper.
 
    | Floor | Rooms |
    |---|---|
-   | Upstairs | Bathroom, Upstairs Hall, Granny's Bedroom, Nursery, Camera Room (locked), Landing, Study, Guest Bedroom, **Balcony** (outside), **Library** |
-   | Ground | Foyer (the front door is chained shut), Living Room, Dining Room, Kitchen, **Garage** (locked), Back Hall, Laundry, Sewing Room |
-   | Back rooms (ground floor, behind a heavy locked door) | Holding Cells, Morgue, Control Room (locked) |
+   | Upstairs | Bathroom, Upstairs Hall, Granny's Bedroom, Nursery, Camera Room (locked), Landing, Guest Bedroom, **Balcony** (outside), and the Doctor's wing: **Morgue** and **Control Room** (locked) |
+   | Ground | Foyer (the front door is chained shut), Living Room, Dining Room, Kitchen, Back Hall, Laundry, Sewing Room |
+   | Back corridor (ground floor, behind a heavy locked door) | **Library**, the Doctor's **Office**, and the **Garage** (locked) at the very end |
 
-   - **The balcony:** a door in the guest bedroom leads outside onto a covered balcony along the front of the house. Walk across it (the yard, the pine trees and the driveway are below you) and go back in through the far door into the **Library**. The library's inside door was nailed shut, so the balcony is the only way in. The kidnapper can follow you out there.
-   - **The garage:** the door from the kitchen needs the **Garage Key**, which hangs in a key box on the wall of the Camera Room. Inside are the kidnappers' white van, a workbench, a chest freezer and more.
+   - **The layout:** a long spine runs through the middle of the ground floor, from the front door through the foyer and back hall, past a heavy locked door, down a dark back corridor with rooms off both sides, to the garage at the far end.
+   - **The balcony:** a door in the guest bedroom leads outside onto a covered balcony along the front of the house. Walk across it (the yard and the pine trees are below you) and go back in through the far door into the Doctor's wing: the **Morgue**, and through a locked door the **Control Room** with the fuse box. The door from the landing into that wing was nailed shut, so the balcony is the only way in. The kidnapper can follow you out there.
+   - **The garage:** the door at the end of the back corridor needs the **Garage Key**, which hangs in a key box on the wall of the Camera Room. Inside are the kidnappers' white van, a workbench, a chest freezer and two cages.
    - **Open things:** doors, drawers, cupboards, the fridge, the toy chest, glass cabinets, the key box, the chest freezer and the morgue's body drawers. Some are locked and need a lockpick (each one snaps after one use) or a key.
    - **Collect things:** Mineral Water (drink it to get your breath back), Lockpicks, 4 Fuses, the Back Rooms Key, the Garage Key, Bandages, plus collectibles: a one-eyed Teddy Bear (takes 2 x 2 squares!), a Pocket Watch and a Cassette Tape. Items glint so you can spot them.
-   - **Fuses** are in the nursery toy chest, on the library table, in the garage freezer and in one of the morgue's body drawers.
-   - **Notes** tell the story (Granny's diary, the donor list, the Doctor's notes, an autopsy log, a warning about the pig man, a note about the library and one about the van). Reread them from the inventory.
-   - **Dead bodies:** Granny in her bed, a covered body in the guest bed, a man slumped in the armchair by the fireplace, one laid out on the dining table like dinner, one facing the corner in the sewing room, one on the library floor under a fallen ladder, covered bodies and drawers in the morgue, and one curled up in a cage.
-   - **Camera Room:** six monitors show live feeds. Press E at the desk to watch any of 11 cameras full screen (A/D to switch), including the garage, the balcony and the library, and see where the pig man is.
+   - **Fuses** are in the nursery toy chest, on the library table, in the garage freezer and in one of the morgue's body drawers. The fuse box is in the Control Room upstairs.
+   - **Notes** tell the story (Granny's diary, the donor list, the Doctor's notes, an autopsy log, a warning about the pig man, a note about the balcony and one about the van). Reread them from the inventory.
+   - **Dead bodies:** Granny in her bed, a covered body in the guest bed, a man slumped in the armchair by the fireplace, one laid out on the dining table like dinner, one facing the corner in the sewing room, one on the library floor under a fallen ladder, one on a gurney in the back corridor, covered bodies and drawers in the morgue, and one curled up in a cage in the garage.
+   - **Camera Room:** six monitors show live feeds. Press E at the desk to watch any of 11 cameras full screen (A/D to switch), including the back corridor, the garage, the balcony, the library and the morgue, and see where the pig man is.
    - **Fuse box** in the Control Room: collect all 4 fuses and put them in. What the power unlocks is still to be decided.
    - **The kidnapper in the pig mask** walks the house. He hears hurrying, slamming doors and the squeaky IV wheels, chases you if he sees you, and opens doors as he goes. Break line of sight or **hide in a wardrobe** (Granny's room or the guest room). If he catches you, he drags you back to the bathroom. You keep your items.
    - **Sound:** you only hear his footsteps when he's fairly close, and walls, closed doors and floors muffle him. Your heartbeat only starts when he's near or chasing you, and you only breathe hard when you're tired.

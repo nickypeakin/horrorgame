@@ -203,7 +203,7 @@
   }
   // which key opens which lock
   const KEYS = {
-    'key:back': { item: 'key', ok: 'The Back Rooms Key turns with a heavy clunk. The door groans open... it smells like a hospital in there.', no: 'A heavy door with a big old keyhole. "KEEP OUT" is painted above it. I need the key for this one.' },
+    'key:back': { item: 'key', ok: 'The Back Rooms Key turns with a heavy clunk. The door groans open onto a long, dark corridor.', no: 'A heavy door with a big old keyhole. "KEEP OUT" is painted above it. I need the key for this one.' },
     'key:garage': { item: 'garageKey', ok: 'The Garage Key fits. The lock grinds, and the door to the garage swings open.', no: 'Locked. There’s a sticker on it that says GARAGE. The key must be somewhere in the house.' },
   };
   function tryLocked(it) {

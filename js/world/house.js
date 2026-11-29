@@ -1,8 +1,9 @@
 // THE HOUSE. Two floors around the bathroom you wake up in.
-//   Upstairs (y=0):    bathroom, hall, Granny's bedroom, nursery, camera room, landing, study,
-//                      guest bedroom, the balcony outside, and the library (only reachable across the balcony)
-//   Ground (y=-3.2):   foyer, living room, dining room, kitchen, garage, back hall, laundry, sewing room,
-//                      and the locked back rooms: holding cells, morgue, control room (fuse box)
+//   Upstairs (y=0):    bathroom, hall, Granny's bedroom, nursery, camera room, landing, guest bedroom,
+//                      the balcony outside, and the Doctor's wing (morgue + control room), which you can
+//                      only reach by going out across the balcony
+//   Ground (y=-3.2):   foyer, living room, dining room, kitchen, back hall, laundry, sewing room, then
+//                      behind a heavy locked door a long back corridor: library, office and the garage at the end
 // Rooms are rectangles with a 0.2m wall gap between neighbours. Doors sit in those gaps.
 (function (G) {
   const K = G.Kit, T = G.Tex, U = G.U, F = G.Furniture, C = G.Chars;
@@ -21,9 +22,10 @@
       nav: [[-1.0, 4.5], [1.3, 4.5], [-1.6, 8.0], [-2.3, 10.4], [-0.5, 11.9], [1.4, 11.9], [2.65, 11.0], [2.65, 6.0], [2.65, 4.5]],
       links: [[0, 1], [0, 2], [2, 3], [3, 4], [2, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 1]],
     },
-    { id: 'study', name: 'Study', fy: UP, r: [3.4, 3.8, 8.8, 8.6], h: 2.6, paper: 'brown', wain: 'dark', floor: 'woodDark', nav: [[4.6, 4.6], [5.3, 6.3], [7.3, 5.8]], win: [['e', 6.2]] },
     { id: 'guest', name: 'Guest Bedroom', fy: UP, r: [-8.8, 8.8, -3.4, 13.0], h: 2.6, paper: 'teal', wain: 'light', floor: 'wood', nav: [[-4.3, 10.4], [-6.1, 12.2], [-7.6, 11.6]], win: [['w', 11.0]] },
-    { id: 'library', name: 'Library', fy: UP, r: [3.4, 8.8, 8.8, 13.0], h: 2.6, paper: 'wine', wain: 'dark', floor: 'woodDark', nav: [[6.1, 12.3], [4.5, 11.2], [7.6, 10.2]], links: [[0, 1], [0, 2]] },
+    // the Doctor's wing: nailed shut from the landing, so the balcony is the only way in
+    { id: 'morgue', name: 'Morgue', fy: UP, r: [3.4, 8.8, 8.8, 13.0], h: 2.6, base: true, tiles: true, nav: [[6.1, 12.3], [6.1, 10.9], [4.0, 9.7]], links: [[0, 1], [1, 2]] },
+    { id: 'control', name: 'Control Room', fy: UP, r: [3.4, 3.8, 8.8, 8.6], h: 2.6, base: true, nav: [[4.0, 7.9], [4.6, 5.2], [7.2, 5.6]], links: [[0, 1], [1, 2]] },
     { id: 'balcony', name: 'Balcony', fy: UP, r: [-8.8, 13.2, 8.8, 14.8], h: 2.75, outdoor: true, walls: ['n'], step: 'wood', nav: [[-6.1, 14.0], [-2.0, 14.0], [2.0, 14.0], [6.1, 14.0]], win: [['n', -1.4]] },
 
     // ---------------- ground floor ----------------
@@ -33,19 +35,23 @@
       links: [[0, 1], [1, 2], [0, 2], [2, 3], [3, 4], [2, 4], [4, 5], [5, 6]],
     },
     { id: 'living', name: 'Living Room', fy: GR, r: [3.4, 3.8, 8.8, 13.0], h: 2.9, paper: 'cream', wain: 'light', floor: 'woodGrey', nav: [[4.4, 11.6], [4.75, 10.4], [4.75, 6.0], [6.8, 6.2]], win: [['s', 6.4], ['e', 11.2]] },
-    { id: 'dining', name: 'Dining Room', fy: GR, r: [-8.8, 3.8, -3.4, 9.4], h: 2.9, paper: 'sage', wain: 'dark', floor: 'wood', nav: [[-4.3, 6.9], [-4.3, 8.6], [-6.1, 8.7], [-4.3, 4.6]] },
-    { id: 'kitchen', name: 'Kitchen', fy: GR, r: [-8.8, 9.6, -3.4, 13.0], h: 2.9, paper: 'mustard', wain: 'tile', floor: 'checker', step: 'tile', nav: [[-6.1, 10.3], [-4.3, 11.7], [-7.6, 11.3]] },
-    {
-      id: 'garage', name: 'Garage', fy: GR, r: [-16.0, 3.8, -9.0, 13.0], h: 3.0, base: true, win: [['w', 8.0]],
-      nav: [[-9.9, 11.3], [-10.4, 7.0], [-11.2, 4.8], [-14.6, 5.0], [-14.5, 9.0], [-13.8, 12.2], [-11.2, 12.2]],
-      links: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 0]],
-    },
+    { id: 'dining', name: 'Dining Room', fy: GR, r: [-8.8, 3.8, -3.4, 9.4], h: 2.9, paper: 'sage', wain: 'dark', floor: 'wood', win: [['w', 7.6]], nav: [[-4.3, 6.9], [-4.3, 8.6], [-6.1, 8.7], [-4.3, 4.6]] },
+    { id: 'kitchen', name: 'Kitchen', fy: GR, r: [-8.8, 9.6, -3.4, 13.0], h: 2.9, paper: 'mustard', wain: 'tile', floor: 'checker', step: 'tile', win: [['w', 11.6]], nav: [[-6.1, 10.3], [-4.3, 11.7], [-7.6, 11.3]] },
     { id: 'backhall', name: 'Back Hall', fy: GR, r: [-3.2, -4.0, 3.2, 3.6], h: 2.9, paper: 'cream', wain: 'light', floor: 'wood', nav: [[-0.8, 3.0], [0, 0.6], [-2.4, 0.6], [2.4, 0.6], [0, -3.3]] },
     { id: 'laundry', name: 'Laundry', fy: GR, r: [-8.8, -4.0, -3.4, 3.6], h: 2.9, paper: 'mustard', wain: 'tile', floor: 'checker', step: 'tile', nav: [[-4.4, 0.6], [-6.0, -0.4], [-6.2, 2.6]], win: [['w', -1.0]] },
     { id: 'sewing', name: 'Sewing Room', fy: GR, r: [3.4, -4.0, 8.8, 3.6], h: 2.9, paper: 'rose', wain: 'light', floor: 'wood', nav: [[4.4, 0.6], [6.2, -0.6], [6.0, 2.4]], win: [['e', 0.0]] },
-    { id: 'holding', name: 'Holding Cells', fy: GR, r: [-3.2, -10.0, 3.2, -4.2], h: 2.9, base: true, nav: [[0, -5.0], [-2.3, -7.0], [2.3, -7.0], [0, -7.8]] },
-    { id: 'morgue', name: 'Morgue', fy: GR, r: [-8.8, -10.0, -3.4, -4.2], h: 2.9, base: true, tiles: true, nav: [[-4.2, -7.0], [-6.0, -7.1], [-4.0, -8.6], [-4.4, -5.0]], links: [[0, 1], [0, 2], [0, 3]] },
-    { id: 'control', name: 'Control Room', fy: GR, r: [3.4, -10.0, 8.8, -4.2], h: 2.9, base: true, nav: [[4.3, -7.0], [6.4, -7.0], [6.2, -5.2]] },
+    // behind the heavy door: a long dark corridor with the library and the office off it, and the garage at the end
+    { id: 'corridor', name: 'Back Corridor', fy: GR, r: [-1.4, -10.0, 1.4, -4.2], h: 2.9, paper: 'brown', wain: 'dark', floor: 'woodDark', nav: [[0, -4.9], [0, -7.1], [0, -9.4]] },
+    {
+      id: 'library', name: 'Library', fy: GR, r: [-8.8, -10.0, -1.6, -4.2], h: 2.9, paper: 'wine', wain: 'dark', floor: 'woodDark', win: [['w', -7.1]],
+      nav: [[-2.4, -7.1], [-4.0, -8.2], [-7.0, -8.2], [-6.8, -5.6], [-4.4, -5.6]], links: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0]],
+    },
+    { id: 'office', name: 'Office', fy: GR, r: [1.6, -10.0, 8.8, -4.2], h: 2.9, paper: 'brown', wain: 'dark', floor: 'woodDark', win: [['e', -7.1]], nav: [[2.5, -7.1], [5.2, -7.6], [7.2, -6.4]] },
+    {
+      id: 'garage', name: 'Garage', fy: GR, r: [-4.6, -17.6, 4.6, -10.2], h: 3.0, base: true, win: [['e', -13.9]],
+      nav: [[0, -11.0], [1.8, -12.0], [2.0, -15.2], [0, -16.9], [-3.7, -16.9], [-3.7, -13.4], [-3.7, -11.2]],
+      links: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [0, 3]],
+    },
   ];
   const DOORS = [
     { id: 'bathDoor', a: 'bath', b: 'hallU', axis: 'z', c: 0.6, w: 0.8, existing: true, locked: 'pick' },
@@ -53,22 +59,22 @@
     { a: 'nursery', b: 'hallU', axis: 'z', c: 3.0, w: 0.9, into: 'a' },
     { id: 'camsDoor', a: 'hallU', b: 'cams', axis: 'z', c: -4.6, w: 0.9, into: 'b', locked: 'pick' },
     { a: 'hallU', b: 'landing', axis: 'z', c: 0, w: 4.6, arch: true },
-    { a: 'hallU', b: 'study', axis: 'z', c: 4.6, w: 0.9, into: 'b' },
     { a: 'guest', b: 'landing', axis: 'x', c: 10.4, w: 0.9, into: 'a' },
     { id: 'guestBalcony', a: 'guest', b: 'balcony', axis: 'z', c: -6.1, w: 0.9, into: 'a', label: 'Balcony door' },
-    { id: 'libraryBalcony', a: 'library', b: 'balcony', axis: 'z', c: 6.1, w: 0.9, into: 'a', label: 'Balcony door' },
+    { id: 'morgueBalcony', a: 'morgue', b: 'balcony', axis: 'z', c: 6.1, w: 0.9, into: 'a', label: 'Balcony door' },
+    { id: 'controlDoor', a: 'control', b: 'morgue', axis: 'z', c: 4.0, w: 0.9, into: 'a', locked: 'pick', metal: true },
 
     { a: 'foyer', b: 'living', axis: 'x', c: 11.6, w: 1.5, arch: true },
     { a: 'dining', b: 'foyer', axis: 'x', c: 6.9, w: 1.3, arch: true },
     { a: 'kitchen', b: 'foyer', axis: 'x', c: 11.7, w: 0.9, into: 'a' },
     { a: 'dining', b: 'kitchen', axis: 'z', c: -6.1, w: 1.0, into: 'b' },
-    { id: 'garageDoor', a: 'garage', b: 'kitchen', axis: 'x', c: 11.3, w: 0.9, into: 'a', locked: 'key:garage', label: 'Garage door' },
     { a: 'backhall', b: 'foyer', axis: 'z', c: -0.8, w: 1.5, arch: true },
     { a: 'laundry', b: 'backhall', axis: 'x', c: 0.6, w: 0.9, into: 'a' },
     { a: 'backhall', b: 'sewing', axis: 'x', c: 0.6, w: 0.9, into: 'b' },
-    { id: 'backDoor', a: 'holding', b: 'backhall', axis: 'z', c: 0, w: 1.0, into: 'a', locked: 'key:back', label: 'Heavy door', metal: true },
-    { a: 'morgue', b: 'holding', axis: 'x', c: -7.0, w: 1.1, into: 'a', metal: true },
-    { id: 'controlDoor', a: 'holding', b: 'control', axis: 'x', c: -7.0, w: 1.0, into: 'b', locked: 'pick', metal: true },
+    { id: 'backDoor', a: 'corridor', b: 'backhall', axis: 'z', c: 0, w: 1.0, into: 'a', locked: 'key:back', label: 'Heavy door', metal: true },
+    { a: 'library', b: 'corridor', axis: 'x', c: -7.1, w: 1.0, into: 'a' },
+    { a: 'corridor', b: 'office', axis: 'x', c: -7.1, w: 0.9, into: 'b' },
+    { id: 'garageDoor', a: 'garage', b: 'corridor', axis: 'z', c: 0, w: 1.0, into: 'a', locked: 'key:garage', label: 'Garage door', metal: true },
   ];
 
   const NOTES = {
@@ -78,7 +84,7 @@
     pig: ['Scratched Note', 'he hears EVERYTHING\n\ndont run. dont slam things.\nwhen you hear him breathing\nHIDE\n\nthe wardrobes upstairs. he never checks.'],
     morgue: ['Autopsy Log', 'Subject #016.\nCause of death: pulled his own line at 3:12 AM.\nBled out in under a minute.\n\nI told him not to pull it.'],
     power: ['Power Panel', 'MAIN POWER — 4 FUSES REQUIRED.\n\nSpare fuses were hidden around the house after the last "guest" tried to use them.'],
-    library: ['Note on the Library Table', 'Herbert nailed the library door shut from the landing side. He says the books whisper at night.\n\nIf you need anything from in here, go through the guest room and out across the balcony.\n\nMind the boards out there. They rot in the rain.'],
+    balcony: ['Note on the Dresser', 'The Doctor had the door to his morgue nailed shut from the landing side. Herbert says the smell was getting into the carpets.\n\nIf you need anything from in there, go out the guest room door and across the balcony.\n\nMind the boards out there. They rot in the rain.'],
     van: ['Note Taped to the Workbench', 'H —\n\nThe van stays in the garage. The keys stay with ME.\nHose out the back before you use it again.\nAnd keep the garage LOCKED.\n\n— D.'],
   };
 
@@ -149,7 +155,7 @@
       });
       // the front door and the big garage door are in outside walls
       byId.foyer.openings.s.push({ c: 0, w: 1.2, top: 2.3, front: true });
-      byId.garage.openings.s.push({ c: -12.5, w: 2.8, top: 2.45, front: true });
+      byId.garage.openings.n.push({ c: -2.0, w: 2.8, top: 2.45, front: true });
 
       // ---------- walls, floors, ceilings ----------
       const TW = 1.2; // wallpaper repeats every 1.2 m
@@ -547,6 +553,8 @@
         return { g, panel };
       }
 
+      const drag = K.lam(0x3a0c08, { transparent: true, opacity: 0.5, depthWrite: false }); // dried blood smears
+
       // ======================= UPSTAIRS =======================
       // hall
       fixture('bulb', -5.6, UP + 2.25, 2.6, { flicker: 0.5 }); fixture('shade', 0.6, UP + 2.3, 2.6); fixture('bulb', 5.6, UP + 2.25, 2.6);
@@ -613,25 +621,23 @@
       F.trashBag(root, -3.9, UP, 8.1);
       pic('cams', 'n', -7.4, 1.65, 26);
 
-      // study
-      fixture('bulb', 6.1, UP + 2.2, 6.0, { intensity: 0.8 });
-      const sdesk = F.table(L, root, 6.1, UP, 7.75, 0, { w: 1.6, d: 0.75, h: 0.78, mat: m.walnut, solid: false });
-      K.rbox(sdesk, 0.5, 0.6, 0.65, m.walnut, -0.48, 0.42, 0); K.rbox(sdesk, 0.5, 0.6, 0.65, m.walnut, 0.48, 0.42, 0);
-      const sd1 = F.drawer(L, sdesk, -0.48, 0.62, 0.02, 0.44, 0.16, 0.6, m.oak, { label: 'Desk drawer' });
-      const sd2 = F.drawer(L, sdesk, 0.48, 0.62, 0.02, 0.44, 0.16, 0.6, m.oak, { label: 'Desk drawer', locked: 'pick' });
-      F.drawer(L, sdesk, 0.48, 0.38, 0.02, 0.44, 0.2, 0.6, m.oak, { label: 'Desk drawer' });
-      sdesk.rotation.y = Math.PI; L.solid(sdesk, 0.02);
-      note('doctor', sd2.g, 0, sd2.floorY, 0, 0.1, { container: sd2.it });
-      P('water', sd1.g, 0, sd1.floorY, 0, { container: sd1.it });
-      fixture('lamp', 6.6, UP + 1.05, 7.9, { pole: 0.25, color: 0xd8ffb0, intensity: 0.8 });
-      K.rbox(root, 0.36, 0.14, 0.3, m.black, 5.9, UP + 0.88, 7.85); // typewriter
-      F.bookshelf(L, root, 8.62, UP, 4.6, -Math.PI / 2, { w: 1.1, seed: 5 });
-      F.bookshelf(L, root, 3.58, UP, 6.8, Math.PI / 2, { w: 1.1, seed: 6 });
-      F.armchair(L, root, 4.2, UP, 7.9, 0.7, { mat: m.red });
-      const globe = K.sphere(root, 0.18, K.lam(0x6a8a6a, { map: T.cloth('#8aa080', 61) }), 7.9, UP + 1.0, 7.9, 12, 10);
-      K.cyl(root, 0.02, 0.12, 0.8, m.walnut, 7.9, UP + 0.4, 7.9, 8);
-      globe.rotation.z = 0.4;
-      pic('study', 'n', 7.0, 1.6, 27); pic('study', 'w', 4.9, 1.6, 16);
+      // control room (fuse box) - in the Doctor's wing, behind a locked door off the morgue
+      fixture('bulb', 6.1, UP + 2.25, 6.0, { flicker: 0.5 }); fixture('red', 4.4, UP + 2.3, 4.6, { flicker: 0.3 });
+      const fuseBox = F.fuseBox(L, root, 8.7, UP, 5.4, -Math.PI / 2);
+      F.generator(L, root, 6.0, UP, 4.2, 0);
+      F.boiler(L, root, 8.15, UP, 4.35, 0);
+      const bench = F.table(L, root, 3.72, UP, 5.2, Math.PI / 2, { w: 1.6, d: 0.6, h: 0.88, mat: m.pine, solid: false });
+      const bd1 = F.drawer(L, bench, 0.4, 0.76, 0.02, 0.5, 0.14, 0.5, m.pine, { label: 'Workbench drawer' });
+      F.drawer(L, bench, -0.4, 0.76, 0.02, 0.5, 0.14, 0.5, m.pine, { label: 'Workbench drawer' });
+      L.solid(bench, 0.02);
+      P('water', bd1.g, 0, bd1.floorY, 0, { container: bd1.it });
+      note('power', bench, -0.3, 0.91, 0.0, 0.3);
+      F.shelf(L, root, 8.6, UP, 7.7, -Math.PI / 2, { w: 1.2, seed: 9, mat: m.dark });
+      // the back of the morgue's body fridge sticks out into this room
+      K.rbox(groups.control, 2.42, 1.9, 2.08, K.lam(0x9aa4a6, { map: T.metal() }), 6.1, UP + 0.95, 7.76, 0, 0.04);
+      K.rbox(groups.control, 0.9, 0.5, 0.06, m.dark, 6.1, UP + 1.25, 6.7);
+      for (let i = 0; i < 4; i++) K.cyl(root, 0.05, 0.05, 2.6, m.rust, 3.6 + i * 0.15, UP + 1.3, 3.95, 8);
+      K.cyl(root, 0.06, 0.06, 4.4, m.rust, 6.1, UP + 2.45, 3.95, 8).rotation.z = Math.PI / 2;
 
       // landing
       fixture('chandelier', -0.6, UP + 2.2, 7.6, { flicker: 0.3 });
@@ -654,32 +660,28 @@
       const gDress = F.dresser(L, root, -8.54, UP, 12.0, Math.PI / 2, { w: 1.0, rows: 3 });
       P('bandage', gDress.drawers[0].g, 0, gDress.drawers[0].floorY, 0, { container: gDress.drawers[0].it });
       P('water', gDress.drawers[2].g, 0, gDress.drawers[2].floorY, 0, { container: gDress.drawers[2].it });
+      note('balcony', gDress.g, 0.1, 0.95, 0.05, 0.2);
       F.rug(root, -6.1, UP, 11.4, 2.4, 1.6, 'red');
       F.chair(L, root, -4.0, UP, 12.4, -2.4);
       pic('guest', 'n', -6.5, 1.7, 29, 0.45, 0.36); pic('guest', 'e', 12.0, 1.6, 30); pic('guest', 's', -4.3, 1.6, 31); pic('guest', 's', -8.0, 1.6, 32);
       F.debris(root, -8.4, 10.8, -3.8, 12.8, UP, 12, 18);
 
-      // library (nailed shut from the landing: you can only get in across the balcony)
-      fixture('chandelier', 5.6, UP + 2.2, 10.9, { flicker: 0.35, intensity: 1.0 });
-      [3.95, 5.0, 6.05, 7.1, 8.15].forEach((x, i) => F.bookshelf(L, root, x, UP, 8.97, 0, { w: 1.05, h: 2.3, seed: 20 + i }));
-      [9.95, 11.05, 12.15].forEach((z, i) => F.bookshelf(L, root, 8.63, UP, z, -Math.PI / 2, { w: 1.05, h: 2.3, seed: 30 + i }));
-      [9.95, 11.05].forEach((z, i) => F.bookshelf(L, root, 3.57, UP, z, Math.PI / 2, { w: 1.05, h: 2.3, seed: 40 + i }));
-      [4.4, 7.8].forEach((x, i) => F.bookshelf(L, root, x, UP, 12.83, Math.PI, { w: 1.05, h: 1.2, seed: 50 + i }));
-      boardedDoor(groups.library, 3.4, UP, 12.3, Math.PI / 2);
-      const ltab = F.table(L, root, 5.6, UP, 10.8, 0, { w: 1.6, d: 0.9, h: 0.78, mat: m.walnut });
-      P('fuse', ltab, 0.45, 0.81, 0.12, { rot: 0.6 });
-      note('library', ltab, -0.35, 0.81, 0.1, 0.3);
-      fixture('lamp', 5.05, UP + 1.06, 10.65, { pole: 0.25, color: 0xc8ffb0, intensity: 0.75 });
-      [[0.1, -0.15, 0.4], [-0.1, 0.25, -0.3]].forEach(([bx, bz, r]) => { const b = K.rbox(ltab, 0.3, 0.03, 0.22, m.paper, bx, 0.8, bz); b.rotation.y = r; });
-      F.chair(L, root, 5.6, UP, 10.05, 0);
-      F.chair(L, root, 5.9, UP, 11.55, Math.PI + 0.4, { tipped: true });
-      const lglobe = K.sphere(root, 0.18, K.lam(0x6a8a6a, { map: T.cloth('#8aa080', 61) }), 4.3, UP + 1.0, 12.25, 12, 10);
-      K.cyl(root, 0.02, 0.12, 0.8, m.walnut, 4.3, UP + 0.4, 12.25, 8); lglobe.rotation.z = -0.4;
-      F.ladder(root, 8.2, UP, 9.6, Math.PI / 2, 2.2);
-      corpse('lie', root, 7.5, UP, 12.1, Math.PI / 2, { shirt: 0x6a5a4a, sleeve: 'long', seed: 7, hair: 0x2a2018, sprawl: true });
-      for (let i = 0; i < 9; i++) { const b = K.rbox(root, 0.16 + (i % 3) * 0.03, 0.04, 0.22, m.books[i % 6], 6.6 + Math.sin(i * 2.3) * 0.9, UP + 0.02 + (i % 2) * 0.04, 11.2 + Math.cos(i * 1.7) * 0.7); b.rotation.y = i * 0.9; }
-      F.rug(root, 5.6, UP, 10.9, 3.0, 2.2, 'red');
-      pic('library', 's', 7.0, 1.75, 19);
+      // morgue - the Doctor's room behind the nailed door (you can only get in across the balcony)
+      fixture('fluoro', 6.1, UP + 2.55, 10.2, { color: 0xd0e8ff, flicker: 0.6 }); fixture('fluoro', 6.1, UP + 2.55, 12.2, { color: 0xd0e8ff, intensity: 1.0 });
+      const bd = F.bodyDrawers(L, groups.morgue, 6.1, UP, 8.82, 0, { cols: 3, rows: 2 });
+      bd.drawers.forEach((d, i) => { if (i !== 1 && i !== 3) sheeted(d.slab, 0, 0.02, 0, 0); });
+      sheeted(bd.drawers[3].slab, 0, 0.02, -0.25, 0); // pushed back so the fuse at his feet shows when you pull it out
+      P('fuse', bd.drawers[3].slab, 0.24, 0.03, 0.75, { container: bd.drawers[3].it });
+      for (let i = 0; i < 6; i++) K.plane(groups.morgue, 0.68, 0.6, K.basic(0x050505), 6.1 + ((i % 3) - 1) * 0.75, UP + 0.6 + Math.floor(i / 3) * 0.7, 8.83);
+      F.steelTable(L, root, 7.8, UP, 11.4, 0); sheeted(root, 7.8, UP + 0.9, 11.4, 0);
+      F.steelTable(L, root, 4.4, UP, 11.6, 0);
+      corpse('lie', root, 4.4, UP + 0.9, 11.6, 0, { shirt: 0xd8d4cc, sleeve: 'none', port: true, seed: 5, pants: 0x4a4a4a });
+      const cart = F.table(L, root, 8.3, UP, 9.5, Math.PI / 2, { w: 0.6, d: 0.4, h: 0.85, mat: m.steel });
+      for (let i = 0; i < 4; i++) K.rbox(cart, 0.15, 0.005, 0.015, m.chrome, -0.15 + i * 0.1, 0.88, 0).rotation.y = i * 0.3;
+      note('morgue', cart, 0.0, 0.88, 0.05, 0.4);
+      K.cyl(root, 0.12, 0.12, 0.005, m.dark, 6.1, UP + 0.004, 11.4, 14);
+      for (let i = 0; i < 4; i++) { const s = K.plane(root, 0.5, 0.5, drag, 6.1 + Math.sin(i * 2) * 0.5, UP + 0.004, 11.4 + Math.cos(i * 2) * 0.6); s.rotation.x = -Math.PI / 2; }
+      boardedDoor(groups.morgue, 3.4, UP, 12.3, Math.PI / 2);
 
       // the balcony
       fixture('lantern', -6.95, UP + 1.95, 13.33, { flicker: 0.4 });
@@ -739,7 +741,7 @@
       [-1.25, 1.25].forEach((dz) => { K.cyl(root, 0.03, 0.04, 0.12, m.brass, -6.1, GR + 0.86, 6.6 + dz, 8); K.cyl(root, 0.015, 0.015, 0.14, m.white, -6.1, GR + 0.99, 6.6 + dz, 6); });
       const china = F.chinaCabinet(L, root, -8.55, GR, 5.2, Math.PI / 2);
       P('water', china.drawers[1].g, 0, china.drawers[1].floorY, 0, { container: china.drawers[1].it });
-      pic('dining', 'w', 7.6, 1.7, 11, 0.6, 0.45); pic('dining', 'n', -6.1, 1.75, 23, 0.5, 0.4);
+      pic('dining', 'n', -6.1, 1.75, 23, 0.5, 0.4); pic('dining', 's', -4.4, 1.7, 11);
       F.rug(root, -6.1, GR, 6.6, 3.2, 2.4, 'red', Math.PI / 2);
 
       // kitchen
@@ -757,35 +759,6 @@
       K.rbox(root, 0.4, 0.05, 0.02, m.dark, -7.6, GR + 1.3, 12.97); // knife rack
       for (let i = 0; i < 4; i++) K.rbox(root, 0.025, 0.22, 0.004, m.chrome, -7.75 + i * 0.1, GR + 1.17, 12.955);
 
-      // garage (locked: the key is in the camera room)
-      fixture('bulb', -12.5, GR + 2.7, 6.2, { flicker: 0.5, intensity: 0.95 });
-      fixture('fluoro', -12.5, GR + 2.92, 11.4, { flicker: 0.85, intensity: 0.9, color: 0xe8f0ff });
-      for (let z = 4.4; z < 13; z += 1.2) K.rbox(groups.garage, 7.0, 0.16, 0.08, m.walnut, -12.5, GR + 2.9, z);
-      const van = G.Van.create();
-      [van.spot, van.spot.target].concat(van.beams.map((b) => b.parent), van.glows, van.tails).forEach((o) => { if (o && o.parent) o.parent.remove(o); });
-      van.group.position.set(-12.5, GR, 8.4); van.group.rotation.y = Math.PI;
-      groups.garage.add(van.group);
-      L.collider(-13.55, 5.6, -11.45, 11.2, GR - 0.35, GR + 2.1, true);
-      const vanText = 'Their van. The same white van from the street. The doors are locked and the keys are gone. There’s a dark smear on the back bumper.';
-      [6.9, 9.9].forEach((vz) => { const hb = K.box(groups.garage, 2.15, 1.9, 2.8, K.basic(0xffffff), -12.5, GR + 1.0, vz); hb.visible = false; L.examine([hb], 'Van', vanText); });
-      const wb = F.workbench(L, root, -13.2, GR, 4.13, 0, { w: 2.0 });
-      P('water', wb.drawer.g, 0, wb.drawer.floorY, 0, { container: wb.drawer.it });
-      note('van', wb.g, 0.2, 0.93, 0.08, -0.2);
-      const fz = F.freezer(L, root, -15.62, GR, 11.0, Math.PI / 2);
-      const wrap = K.sphere(fz.inside, 0.3, K.phong(0xb8c0c4, { shininess: 100, specular: 0xffffff }), 0, 0.17, 0, 14, 8); wrap.scale.set(2.0, 0.55, 0.78);
-      K.rbox(fz.inside, 0.5, 0.03, 0.1, K.lam(0x4a3a2a), 0.2, 0.33, 0); // tape
-      P('fuse', fz.inside, 0.25, 0.34, 0.05, { container: fz.it, rot: 0.4 });
-      F.shelf(L, root, -15.8, GR, 6.0, Math.PI / 2, { w: 1.4, seed: 12, mat: m.dark });
-      P('lockpick', root, -15.75, GR + 1.12, 5.75, { rot: 0.4 });
-      F.drum(L, root, -9.6, GR, 4.45); F.drum(L, root, -10.25, GR, 4.4, K.lam(0x7a2a20, { map: T.metal() }));
-      F.tires(L, root, -15.4, GR, 4.45, 4);
-      F.hook(root, -14.6, GR + 2.98, 7.6, 1.1); F.hook(root, -14.6, GR + 2.98, 8.5, 0.85);
-      const oil = K.lam(0x0a0806, { transparent: true, opacity: 0.55, depthWrite: false });
-      [[-12.3, 9.6, 0.9], [-12.8, 6.8, 0.6], [-10.2, 12.0, 0.4]].forEach(([x, z, r]) => { const s = K.plane(root, r * 1.4, r, oil, x, GR + 0.004, z); s.rotation.x = -Math.PI / 2; s.rotation.z = x; });
-      const rdIn = F.rollerDoor(groups.garage, -12.5, GR, 13.0, Math.PI, 2.8, 2.45, 0.05);
-      L.collider(-13.9, 12.9, -11.1, 13.2, GR - 0.35, GR + 2.45, true);
-      L.examine(rdIn.panels, 'Garage door', 'The big garage door. It’s padlocked on the outside and won’t lift more than an inch. Cold night air leaks under it.');
-
       // back hall
       fixture('bulb', 1.6, GR + 2.5, -1.0, { flicker: 0.5 }); fixture('bulb', -2.2, GR + 2.5, 3.0);
       pic('backhall', 'e', -1.5, 1.7, 12);
@@ -795,7 +768,6 @@
       F.wheelchair(L, root, 2.35, GR, -3.1, -0.7);
       F.table(L, root, 2.95, GR, 2.4, Math.PI / 2, { w: 1.2, d: 0.4, h: 0.45, mat: m.walnut });
       K.plane(groups.backhall, 0.36, 0.12, K.lam(0xffffff, { map: T.label(['KEEP OUT'], '#c8b890', '#5a1010', 192, 64) }), 0, GR + 2.4, -3.98);
-      const drag = K.lam(0x3a0c08, { transparent: true, opacity: 0.5, depthWrite: false });
       for (let i = 0; i < 5; i++) { const s = K.plane(root, 0.3, 0.9, drag, 0.1 + Math.sin(i) * 0.12, GR + 0.004, -3.4 + i * 0.95); s.rotation.x = -Math.PI / 2; s.material = drag; }
       F.debris(root, -3.0, -3.8, 3.0, 3.4, GR, 14, 17);
       F.trashBag(root, 2.7, GR, 1.2);
@@ -825,65 +797,111 @@
       F.rug(root, 6.1, GR, -0.4, 2.2, 1.8, 'red');
       pic('sewing', 's', 6.1, 1.65, 35);
 
-      // ---------------- the back rooms (behind the heavy door) ----------------
-      // holding cells
-      fixture('red', 0, GR + 2.5, -7.0, { flicker: 0.5 });
-      [-2.15, -0.1, 1.95].forEach((x) => F.cage(L, root, x, GR, -9.35, 0));
-      corpse('curl', root, -0.35, GR, -9.35, 0, { shirt: 0x6a6a5a, seed: 6, port: true });
-      note('pig', root, -1.6, GR, -6.0, 1.1);
-      K.rbox(root, 0.7, 0.08, 1.0, m.mattress, 1.95, GR + 0.09, -9.35);
-      K.cyl(root, 0.15, 0.12, 0.3, m.rust, 2.6, GR + 0.15, -5.0, 10);
-      F.chair(L, root, -2.5, GR, -5.0, 0.8, { seat: m.black });
-      [-0.25, 0.25].forEach((sx) => K.rbox(root, 0.05, 0.03, 0.45, K.lam(0x4a3020), -2.5 + sx, GR + 0.52, -5.0).rotation.y = 0.8);
-      K.cyl(root, 0.12, 0.12, 0.005, m.dark, 0, GR + 0.004, -7.0, 14);
-      [[-3.15, -6.0], [-3.15, -8.0]].forEach(([x, z]) => F.hook(root, x + 0.05, GR + 1.9, z, 0.5));
+      // ---------------- behind the heavy door: the back corridor ----------------
+      fixture('bulb', 0, GR + 2.5, -5.6, { flicker: 0.6 }); fixture('bulb', 0, GR + 2.5, -8.8, { flicker: 0.35, intensity: 0.9 });
+      F.steelTable(L, root, -0.95, GR, -8.95, 0); sheeted(root, -0.95, GR + 0.9, -8.95, 0); // a gurney nobody came back for
+      for (let i = 0; i < 6; i++) { const s = K.plane(root, 0.3, 0.9, drag, 0.25 + Math.sin(i * 1.3) * 0.12, GR + 0.004, -4.8 - i * 0.95); s.rotation.x = -Math.PI / 2; }
+      K.cyl(root, 0.06, 0.06, 5.8, m.rust, 1.15, GR + 2.65, -7.1, 8).rotation.x = Math.PI / 2;
+      K.cyl(root, 0.04, 0.04, 5.8, m.dark, 0.95, GR + 2.75, -7.1, 8).rotation.x = Math.PI / 2;
+      pic('corridor', 'e', -5.2, 1.7, 36); pic('corridor', 'e', -9.0, 1.7, 37); pic('corridor', 'w', -5.2, 1.7, 38);
+      K.plane(groups.corridor, 0.36, 0.12, K.lam(0xffffff, { map: T.label(['GARAGE'], '#c8b890', '#3a2a1a', 192, 64) }), 0, GR + 2.4, -9.98);
 
-      // morgue
-      fixture('fluoro', -6.1, GR + 2.85, -5.6, { color: 0xd0e8ff, flicker: 0.6 }); fixture('fluoro', -6.1, GR + 2.85, -8.6, { color: 0xd0e8ff, intensity: 1.0 });
-      const bd = F.bodyDrawers(L, groups.morgue, -8.78, GR, -7.1, Math.PI / 2, { cols: 3, rows: 2 });
-      bd.drawers.forEach((d, i) => { if (i !== 1 && i !== 3) sheeted(d.slab, 0, 0.02, 0, 0); });
-      sheeted(bd.drawers[3].slab, 0, 0.02, 0.35, 0);
-      P('fuse', bd.drawers[3].slab, 0.24, 0.03, 0.75, { container: bd.drawers[3].it });
-      for (let i = 0; i < 6; i++) { const r = K.plane(root, 0.68, 0.6, K.basic(0x050505), -8.77, GR + 0.6 + Math.floor(i / 3) * 0.7, -7.85 + (i % 3) * 0.75); r.rotation.y = Math.PI / 2; }
-      [[-5.6, -8.6], [-5.6, -5.6]].forEach(([x, z], i) => {
-        F.steelTable(L, root, x, GR, z, Math.PI / 2);
-        if (i === 0) sheeted(root, x, GR + 0.9, z, Math.PI / 2);
-        else corpse('lie', root, x, GR + 0.9, z, Math.PI / 2, { shirt: 0xd8d4cc, sleeve: 'none', port: true, seed: 5, pants: 0x4a4a4a });
+      // library
+      fixture('chandelier', -5.2, GR + 2.45, -7.1, { flicker: 0.35, intensity: 1.1 });
+      [-8.2, -7.1, -6.0, -4.9, -3.8, -2.7].forEach((x, i) => {
+        F.bookshelf(L, root, x, GR, -9.83, 0, { w: 1.05, h: 2.4, seed: 20 + i });
+        F.bookshelf(L, root, x, GR, -4.37, Math.PI, { w: 1.05, h: 2.4, seed: 30 + i });
       });
-      const cart = F.table(L, root, -3.95, GR, -9.6, 0, { w: 0.6, d: 0.4, h: 0.85, mat: m.steel });
-      for (let i = 0; i < 4; i++) K.rbox(cart, 0.15, 0.005, 0.015, m.chrome, -0.15 + i * 0.1, 0.88, 0).rotation.y = i * 0.3;
-      note('morgue', cart, 0.0, 0.88, 0.05, 0.4);
-      K.cyl(root, 0.12, 0.12, 0.005, m.dark, -5.6, GR + 0.004, -7.1, 14);
-      for (let i = 0; i < 4; i++) { const s = K.plane(root, 0.5, 0.5, drag, -5.6 + Math.sin(i * 2) * 0.6, GR + 0.004, -7.1 + Math.cos(i * 2) * 0.7); s.rotation.x = -Math.PI / 2; }
+      [-8.9, -5.3].forEach((z, i) => {
+        F.bookshelf(L, root, -8.63, GR, z, Math.PI / 2, { w: 1.05, h: 2.4, seed: 40 + i });
+        F.bookshelf(L, root, -1.77, GR, z, -Math.PI / 2, { w: 1.05, h: 2.4, seed: 44 + i });
+      });
+      const ltab = F.table(L, root, -5.2, GR, -7.1, 0, { w: 1.8, d: 0.9, h: 0.78, mat: m.walnut });
+      P('fuse', ltab, 0.5, 0.81, 0.12, { rot: 0.6 });
+      fixture('lamp', -5.75, GR + 1.06, -7.25, { pole: 0.25, color: 0xc8ffb0, intensity: 0.75 });
+      [[0.1, -0.15, 0.4], [-0.2, 0.25, -0.3]].forEach(([bx, bz, r]) => { const b = K.rbox(ltab, 0.3, 0.03, 0.22, m.paper, bx, 0.8, bz); b.rotation.y = r; });
+      F.chair(L, root, -5.2, GR, -7.88, 0);
+      F.chair(L, root, -5.0, GR, -6.2, Math.PI + 0.4, { tipped: true });
+      F.armchair(L, root, -7.9, GR, -7.6, 1.3, { mat: m.red });
+      const lglobe = K.sphere(root, 0.18, K.lam(0x6a8a6a, { map: T.cloth('#8aa080', 61) }), -7.6, GR + 1.0, -5.3, 12, 10);
+      K.cyl(root, 0.02, 0.12, 0.8, m.walnut, -7.6, GR + 0.4, -5.3, 8); lglobe.rotation.z = -0.4;
+      F.ladder(root, -2.6, GR, -8.6, Math.PI / 2, 2.2);
+      corpse('lie', root, -3.2, GR, -5.5, 0, { shirt: 0x6a5a4a, sleeve: 'long', seed: 7, hair: 0x2a2018, sprawl: true });
+      for (let i = 0; i < 9; i++) { const b = K.rbox(root, 0.16 + (i % 3) * 0.03, 0.04, 0.22, m.books[i % 6], -3.0 + Math.sin(i * 2.3) * 0.8, GR + 0.02 + (i % 2) * 0.04, -6.8 + Math.cos(i * 1.7) * 0.5); b.rotation.y = i * 0.9; }
+      F.rug(root, -5.2, GR, -7.1, 3.4, 2.4, 'red');
 
-      // control room (fuse box)
-      fixture('bulb', 6.1, GR + 2.5, -7.0, { flicker: 0.5 });
-      const fuseBox = F.fuseBox(L, root, 8.7, GR, -7.1, -Math.PI / 2);
-      F.generator(L, root, 5.2, GR, -9.35, 0);
-      F.boiler(L, root, 7.9, GR, -9.3, 0);
-      const bench = F.table(L, root, 8.5, GR, -5.3, -Math.PI / 2, { w: 1.6, d: 0.6, h: 0.88, mat: m.pine, solid: false });
-      const bd1 = F.drawer(L, bench, 0.4, 0.76, 0.02, 0.5, 0.14, 0.5, m.pine, { label: 'Workbench drawer' });
-      F.drawer(L, bench, -0.4, 0.76, 0.02, 0.5, 0.14, 0.5, m.pine, { label: 'Workbench drawer' });
-      L.solid(bench, 0.02);
-      P('water', bd1.g, 0, bd1.floorY, 0, { container: bd1.it });
-      note('power', bench, -0.3, 0.91, 0.0, 0.3);
-      F.shelf(L, root, 3.6, GR, -9.0, Math.PI / 2, { w: 1.4, seed: 9, mat: m.dark });
-      for (let i = 0; i < 4; i++) K.cyl(root, 0.05, 0.05, 2.9, m.rust, 3.6 + i * 0.15, GR + 1.45, -4.35, 8);
-      K.cyl(root, 0.06, 0.06, 5.0, m.rust, 6.1, GR + 2.65, -9.85, 8).rotation.z = Math.PI / 2;
+      // the Doctor's office
+      fixture('bulb', 5.2, GR + 2.5, -7.1, { intensity: 0.85, flicker: 0.2 });
+      const sdesk = F.table(L, root, 5.2, GR, -9.35, 0, { w: 1.6, d: 0.75, h: 0.78, mat: m.walnut, solid: false });
+      K.rbox(sdesk, 0.5, 0.6, 0.65, m.walnut, -0.48, 0.42, 0); K.rbox(sdesk, 0.5, 0.6, 0.65, m.walnut, 0.48, 0.42, 0);
+      const sd1 = F.drawer(L, sdesk, -0.48, 0.62, 0.02, 0.44, 0.16, 0.6, m.oak, { label: 'Desk drawer' });
+      const sd2 = F.drawer(L, sdesk, 0.48, 0.62, 0.02, 0.44, 0.16, 0.6, m.oak, { label: 'Desk drawer', locked: 'pick' });
+      F.drawer(L, sdesk, 0.48, 0.38, 0.02, 0.44, 0.2, 0.6, m.oak, { label: 'Desk drawer' });
+      L.solid(sdesk, 0.02);
+      note('doctor', sd2.g, 0, sd2.floorY, 0, 0.1, { container: sd2.it });
+      P('water', sd1.g, 0, sd1.floorY, 0, { container: sd1.it });
+      fixture('lamp', 5.75, GR + 1.05, -9.55, { pole: 0.25, color: 0xd8ffb0, intensity: 0.8 });
+      K.rbox(root, 0.36, 0.14, 0.3, m.black, 4.85, GR + 0.88, -9.45); // typewriter
+      F.chair(L, root, 3.9, GR, -8.5, 2.6);
+      [-9.0, -5.2].forEach((z, i) => {
+        F.bookshelf(L, root, 1.77, GR, z, Math.PI / 2, { w: 1.05, seed: 5 + i });
+        F.bookshelf(L, root, 8.63, GR, z, -Math.PI / 2, { w: 1.05, seed: 7 + i });
+      });
+      const files = F.dresser(L, root, 4.5, GR, -4.46, Math.PI, { w: 0.9, rows: 3 });
+      P('bandage', files.drawers[1].g, 0, files.drawers[1].floorY, 0, { container: files.drawers[1].it });
+      F.armchair(L, root, 7.6, GR, -5.3, -2.4, { mat: m.red });
+      const globe = K.sphere(root, 0.18, K.lam(0x6a8a6a, { map: T.cloth('#8aa080', 61) }), 7.6, GR + 1.0, -9.4, 12, 10);
+      K.cyl(root, 0.02, 0.12, 0.8, m.walnut, 7.6, GR + 0.4, -9.4, 8);
+      globe.rotation.z = 0.4;
+      pic('office', 'n', 3.0, 1.7, 39); pic('office', 'n', 7.3, 1.7, 40); pic('office', 's', 6.8, 1.7, 41);
+      F.rug(root, 5.2, GR, -7.0, 3.0, 2.0, 'cream');
+
+      // garage (at the far end of the back corridor; the key is in the camera room)
+      fixture('bulb', 1.2, GR + 2.7, -12.6, { flicker: 0.5, intensity: 0.95 });
+      fixture('fluoro', -2.0, GR + 2.92, -15.6, { flicker: 0.85, intensity: 0.9, color: 0xe8f0ff });
+      for (let z = -17.0; z < -10.4; z += 1.2) K.rbox(groups.garage, 9.2, 0.16, 0.08, m.walnut, 0, GR + 2.9, z);
+      const van = G.Van.create();
+      [van.spot, van.spot.target].concat(van.beams.map((b) => b.parent), van.glows, van.tails).forEach((o) => { if (o && o.parent) o.parent.remove(o); });
+      van.group.position.set(-2.0, GR, -13.4);
+      groups.garage.add(van.group);
+      L.collider(-3.05, -16.15, -0.95, -10.64, GR - 0.35, GR + 2.1, true);
+      const vanText = 'Their van. The same white van from the street. The doors are locked and the keys are gone. There’s a dark smear on the back bumper.';
+      [-15.0, -11.9].forEach((vz) => { const hb = K.box(groups.garage, 2.15, 1.9, 2.8, K.basic(0xffffff), -2.0, GR + 1.0, vz); hb.visible = false; L.examine([hb], 'Van', vanText); });
+      const wb = F.workbench(L, root, 4.27, GR, -12.0, -Math.PI / 2, { w: 2.0 });
+      P('water', wb.drawer.g, 0, wb.drawer.floorY, 0, { container: wb.drawer.it });
+      note('van', wb.g, 0.2, 0.93, 0.08, -0.2);
+      const fz = F.freezer(L, root, 4.22, GR, -15.2, -Math.PI / 2);
+      const wrap = K.sphere(fz.inside, 0.3, K.phong(0xb8c0c4, { shininess: 100, specular: 0xffffff }), 0, 0.17, 0, 14, 8); wrap.scale.set(2.0, 0.55, 0.78);
+      K.rbox(fz.inside, 0.5, 0.03, 0.1, K.lam(0x4a3a2a), 0.2, 0.33, 0); // tape
+      P('fuse', fz.inside, 0.25, 0.34, 0.05, { container: fz.it, rot: 0.4 });
+      F.shelf(L, root, -4.4, GR, -12.0, Math.PI / 2, { w: 1.4, seed: 12, mat: m.dark });
+      P('lockpick', root, -4.35, GR + 1.12, -12.2, { rot: 0.4 });
+      [2.3, 3.8].forEach((x) => F.cage(L, root, x, GR, -16.95, 0));
+      corpse('curl', root, 2.05, GR, -16.95, 0, { shirt: 0x6a6a5a, seed: 6, port: true });
+      K.rbox(root, 0.7, 0.08, 1.0, m.mattress, 3.8, GR + 0.09, -16.95);
+      note('pig', root, 0.9, GR, -15.5, 1.1);
+      F.drum(L, root, 1.0, GR, -17.2); F.drum(L, root, 0.95, GR, -16.55, K.lam(0x7a2a20, { map: T.metal() }));
+      F.tires(L, root, -4.25, GR, -15.4, 4);
+      F.hook(root, 1.0, GR + 2.98, -13.2, 1.1); F.hook(root, 1.0, GR + 2.98, -14.0, 0.85);
+      const oil = K.lam(0x0a0806, { transparent: true, opacity: 0.55, depthWrite: false });
+      [[-1.8, -13.0, 0.9], [-2.4, -15.0, 0.6], [0.5, -11.5, 0.4]].forEach(([x, z, r]) => { const s = K.plane(root, r * 1.4, r, oil, x, GR + 0.004, z); s.rotation.x = -Math.PI / 2; s.rotation.z = x; });
+      const rdIn = F.rollerDoor(groups.garage, -2.0, GR, -17.6, 0, 2.8, 2.45, 0.05);
+      L.collider(-3.4, -17.75, -0.6, -17.45, GR - 0.35, GR + 2.45, true);
+      L.examine(rdIn.panels, 'Garage door', 'The big garage door. It’s padlocked on the outside and won’t lift more than an inch. Cold night air leaks under it.');
 
       // ---------- security cameras around the house (the first six are on the desk monitors) ----------
       const camSpots = [
         ['Upstairs Hall', 8.5, UP + 2.35, 3.4, -4, UP + 0.8, 2.4],
         ['Foyer', 2.9, GR + 2.65, 12.7, -0.8, GR + 0.6, 6.2],
         ['Kitchen', -3.7, GR + 2.65, 9.9, -7.6, GR + 0.6, 12.0],
-        ['Garage', -9.3, GR + 2.75, 4.1, -13.5, GR + 0.5, 11.5],
+        ['Garage', 4.3, GR + 2.75, -10.5, -2.0, GR + 0.5, -16.0],
         ['Balcony', 8.5, UP + 2.3, 14.6, -6.0, UP + 0.5, 13.8],
-        ['Holding Cells', 2.9, GR + 2.6, -4.5, -1.5, GR + 0.4, -9.0],
+        ['Back Corridor', 1.2, GR + 2.6, -4.5, -0.3, GR + 0.4, -9.6],
         ["Granny's Room", -2.1, UP + 2.35, 1.2, -6.5, UP + 0.6, -2.4],
         ['Nursery', 8.5, UP + 2.35, 1.2, 4.0, UP + 0.4, -2.2],
-        ['Library', 8.5, UP + 2.35, 12.7, 4.6, UP + 0.5, 9.6],
+        ['Library', -2.0, GR + 2.65, -4.5, -6.5, GR + 0.5, -9.0],
         ['Living Room', 3.7, GR + 2.65, 4.1, 7.6, GR + 0.6, 10.5],
-        ['Morgue', -3.7, GR + 2.6, -4.5, -7.2, GR + 0.5, -8.5],
+        ['Morgue', 8.5, UP + 2.35, 12.7, 4.6, UP + 0.5, 9.4],
       ];
       camSpots.forEach(([name, x, y, z, tx, ty, tz]) => {
         const cam = new THREE.PerspectiveCamera(62, 4 / 3, 0.05, 40);
@@ -975,7 +993,7 @@
           sideWall(sg, UP - 0.3, UP + 2.9, sid, 0, 2.6);
         });
         const grRooms = L.rooms.filter((r) => r.y === GR);
-        const grCuts = [{ f: '+z', at: 13.15, a0: -13.9, a1: -11.1, top: GR + 2.45 }];
+        const grCuts = [{ f: '-z', at: -17.75, a0: -3.4, a1: -0.6, top: GR + 2.45 }];
         outline(grRooms, 0.15).forEach((sg) => {
           sideWall(sg, GR - 0.32, UP - 0.3, sid, 0, 2.6, grCuts);
           sideWall(sg, GR - 0.32, GR + 0.3, found, 0.012, 2, grCuts);
@@ -989,7 +1007,7 @@
           windowAt(ext, face, room.x0 - o, room.z0 - o, room.x1 + o, room.z1 + o, a, room.y + 1.5, -1);
         }));
         // outside of the garage door and the front door
-        F.rollerDoor(ext, -12.5, GR, 13.12, 0, 2.8, 2.45, 0.05);
+        F.rollerDoor(ext, -2.0, GR, -17.72, Math.PI, 2.8, 2.45, 0.05);
         K.rbox(ext, 1.2, 2.28, 0.05, mat('fdoor', () => K.lam(0x5a4230, { map: T.wood() })), 0, GR + 1.14, 13.17);
 
         // ---------- roofs ----------
@@ -999,12 +1017,6 @@
           const len = Math.hypot(zB - zA, yB - yA), w = x1 - x0;
           const b = K.box(ext, w, th || 0.14, len, mt || shMat(w, len), (x0 + x1) / 2, (yA + yB) / 2, (zA + zB) / 2);
           b.rotation.x = -Math.atan2(yB - yA, zB - zA);
-          return b;
-        }
-        function slabX(z0, z1, xA, yA, xB, yB, mt) { // a sloped slab rising along x
-          const len = Math.hypot(xB - xA, yB - yA), w = z1 - z0;
-          const b = K.box(ext, len, 0.14, w, mt || shMat(len, w), (xA + xB) / 2, (yA + yB) / 2, (z0 + z1) / 2);
-          b.rotation.z = Math.atan2(yB - yA, xB - xA);
           return b;
         }
         // main gable roof over the upstairs
@@ -1046,16 +1058,16 @@
         K.box(ext, 17.9, 0.3, 1.85, plankMat(17.9, 1.85), 0, GR - 0.15, 14.08); // porch floor
         [[15.25, GR - 0.1], [15.6, GR - 0.22]].forEach(([z, y]) => K.rbox(ext, 2.2, 0.12, 0.35, plankMat(2.2, 0.35), 0, y, z));
         // garage roof (slopes down to the west) and the flat roof over the back rooms
-        slabX(3.45, 13.5, -16.5, -0.5, -8.9, 0.12);
+        K.box(ext, 9.7, 0.2, 7.85, shMat(9.7, 7.85), 0, -0.1, -13.9); // garage roof
         K.box(ext, 18.3, 0.2, 6.3, shMat(18.3, 6.3), 0, -0.2, -7.3);
         K.box(ext, 3.5, 0.2, 2.9, shMat(3.5, 2.9), 0, -0.2, -2.8);
         K.rbox(ext, 0.5, 1.4, 0.5, m.brick, -4.0, 5.2, 7.5); // chimney
         K.rbox(ext, 0.6, 0.1, 0.6, m.dark, -4.0, 5.95, 7.5);
 
         // ---------- the yard ----------
-        const yard = K.plane(ext, 110, 110, mat('yard', () => K.lam(0x8a8a78, { map: T.variant(T.grass(), 40, 40) })), -4, GR - 0.3, 6);
+        const yard = K.plane(ext, 120, 120, mat('yard', () => K.lam(0x8a8a78, { map: T.variant(T.grass(), 40, 40) })), -4, GR - 0.3, 6);
         yard.rotation.x = -Math.PI / 2;
-        const drive = K.plane(ext, 3.6, 40, mat('drive', () => K.lam(0x6a6458, { map: T.variant(T.dirt(), 1.5, 12) })), -12.5, GR - 0.29, 33.2);
+        const drive = K.plane(ext, 3.6, 34, mat('drive', () => K.lam(0x6a6458, { map: T.variant(T.dirt(), 1.5, 10) })), -2.0, GR - 0.29, -34.75);
         drive.rotation.x = -Math.PI / 2;
         const path = K.plane(ext, 1.6, 30, mat('fpath', () => K.lam(0x6a6458, { map: T.variant(T.dirt(), 1, 10) })), 0, GR - 0.29, 30.9);
         path.rotation.x = -Math.PI / 2;
@@ -1069,10 +1081,10 @@
         const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new V3(), pp = new V3(), col = new THREE.Color(), upv = new V3(0, 1, 0);
         let n = 0, guard = 0;
         while (n < N && guard++ < 5000) {
-          const a = R() * Math.PI * 2, rad = 15 + R() * 30;
-          const x = -4 + Math.cos(a) * rad, z = 3 + Math.sin(a) * rad * 1.1;
-          if (x > -19 && x < 12 && z > -13 && z < 18) continue; // the house
-          if (x > -15.5 && x < -9.5 && z > 12) continue; // driveway
+          const a = R() * Math.PI * 2, rad = 14 + R() * 30;
+          const x = Math.cos(a) * rad, z = -1 + Math.sin(a) * rad * 1.15;
+          if (x > -12 && x < 12 && z > -20 && z < 18) continue; // the house
+          if (x > -5 && x < 1 && z < -17) continue; // driveway
           if (Math.abs(x) < 2.2 && z > 12) continue; // front path
           const s2 = 0.8 + R() * 0.7;
           pp.set(x, GR - 0.3, z); q.setFromAxisAngle(upv, R() * 6.28); sc.set(s2, s2 * (0.9 + R() * 0.4), s2);
