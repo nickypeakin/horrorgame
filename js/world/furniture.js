@@ -1,0 +1,580 @@
+// Furniture for the house. Every builder puts a piece at (x, y, z) turned by ry,
+// with its back toward local -z and its front facing local +z.
+// Drawers and doors register themselves with the level (L) so they can be opened.
+(function (G) {
+  const K = G.Kit, T = G.Tex, U = G.U;
+  const F = {};
+  let M = null;
+  function mats() {
+    if (M) return M;
+    const grain = (c, s) => K.lam(c, { map: T.cloth('#b8ae9c', s || 30) });
+    M = {
+      walnut: grain(0x5a3c28, 30), oak: grain(0x86603e, 31), pine: grain(0xa48660, 32), paint: grain(0xd6d0bc, 33),
+      green: grain(0x55654c, 34), inner: K.lam(0x2a1e16),
+      beige: K.lam(0xc4b89a, { map: T.cloth('#d8ccb0', 35) }), red: K.lam(0x7a2a24, { map: T.cloth('#a05048', 36) }),
+      floral: K.lam(0xffffff, { map: T.variant(T.wallpaper('rose'), 0.8, 0.8) }), olive: K.lam(0x5a5a3a, { map: T.cloth('#8a8a6a', 37) }),
+      mattress: K.lam(0xd2c8b4, { map: T.apron() }), sheet: K.lam(0xe2ddd2, { map: T.apron() }), blanket: K.lam(0x6a4a5a, { map: T.cloth('#9a7a8a', 38) }),
+      steel: K.phong(0xb0b6ba, { shininess: 70, specular: 0x777777 }), dark: K.mats.darkMetal, chrome: K.mats.chrome,
+      rust: K.lam(0x6e5240, { map: T.metal() }), black: K.lam(0x141414), brass: K.phong(0xb08a3a, { shininess: 90, specular: 0x886633 }),
+      porcelain: K.phong(0xdcd8cc, { shininess: 50 }), brick: K.lam(0x9a6a58, { map: T.brick() }), glass: K.mats.glass,
+      paper: K.lam(0xd8cfb4), ash: K.lam(0x2a2826), white: K.lam(0xe8e6e0),
+      books: [0x5a2020, 0x203a5a, 0x2a4a2a, 0x6a5a30, 0x3a2a40, 0x7a6a50].map((c) => K.lam(c)),
+      cream: K.lam(0xd8ccb0), toy: [0xb04040, 0x4060a0, 0xd0a030, 0x40904a].map((c) => K.lam(c)),
+    };
+    return M;
+  }
+  F.mats = mats;
+  function grp(parent, x, y, z, ry) { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry || 0; parent.add(g); return g; }
+  F.grp = grp;
+
+  // ---------- parts ----------
+  // A drawer that slides toward local +z. Returns { g, it } (put pickups in g).
+  F.drawer = function (L, parent, x, y, z, w, h, d, mat, o) {
+    o = o || {};
+    const m = mats();
+    const g = grp(parent, x, y, z); g.userData.dynamic = true;
+    const front = K.box(g, w, h, 0.022, mat, 0, 0, d / 2);
+    K.box(g, w - 0.04, 0.012, d - 0.03, m.inner, 0, -h / 2 + 0.02, 0);
+    K.box(g, 0.012, h * 0.65, d - 0.03, m.inner, -w / 2 + 0.03, -h * 0.12, 0);
+    K.box(g, 0.012, h * 0.65, d - 0.03, m.inner, w / 2 - 0.03, -h * 0.12, 0);
+    K.box(g, w - 0.04, h * 0.65, 0.012, m.inner, 0, -h * 0.12, -d / 2 + 0.02);
+    K.sphere(g, 0.013, m.brass, 0, 0, d / 2 + 0.018, 8, 6);
+    if (o.locked) K.box(g, 0.02, 0.026, 0.004, m.brass, 0, h * 0.25, d / 2 + 0.013);
+    const hit = K.box(g, w, h + 0.1, 0.12, K.basic(0xffffff), 0, 0.03, d / 2 + 0.05);
+    hit.visible = false;
+    const it = L.drawer({ group: g, meshes: [front, hit], dir: { x: 0, z: 1 }, dist: d * 0.72, label: o.label || 'Drawer', locked: o.locked, lockText: o.lockText });
+    return { g, it, floorY: -h / 2 + 0.028 };
+  };
+  // A door on a hinge at local x = -w/2 (or +w/2 if right). Opens outward.
+  F.hingedDoor = function (L, parent, x, y, z, w, h, mat, o) {
+    o = o || {};
+    const m = mats();
+    const right = !!o.right;
+    const piv = grp(parent, x + (right ? w / 2 : -w / 2), y, z); piv.userData.dynamic = true;
+    const panel = K.box(piv, w, h, 0.022, mat, right ? -w / 2 : w / 2, 0, 0);
+    K.sphere(piv, 0.012, m.brass, right ? -w + 0.05 : w - 0.05, 0, 0.02, 8, 6);
+    const it = L.hinge({ pivot: piv, meshes: [panel], angle: right ? 1.9 : -1.9, label: o.label || 'Cabinet', locked: o.locked, lockText: o.lockText, anchor: panel });
+    return { piv, panel, it };
+  };
+
+  // ---------- bedroom ----------
+  F.bed = function (L, parent, x, y, z, ry, o) {
+    o = o || {};
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    const W = o.w || 1.5, Ln = o.l || 2.0;
+    [[-W / 2, -Ln / 2, 1.1], [W / 2, -Ln / 2, 1.1], [-W / 2, Ln / 2, 0.7], [W / 2, Ln / 2, 0.7]].forEach(([px, pz, h]) => {
+      K.cyl(g, 0.04, 0.045, h, m.walnut, px, h / 2, pz, 8);
+      K.sphere(g, 0.05, m.walnut, px, h + 0.02, pz, 8, 6);
+    });
+    K.box(g, W, 0.5, 0.05, m.walnut, 0, 0.75, -Ln / 2);
+    K.box(g, W, 0.25, 0.05, m.walnut, 0, 0.5, Ln / 2);
+    K.box(g, W, 0.12, Ln, m.walnut, 0, 0.3, 0);
+    const mat = K.box(g, W - 0.08, 0.2, Ln - 0.1, m.mattress, 0, 0.46, 0);
+    mat.scale.y = 1;
+    const pil = K.sphere(g, 0.2, m.sheet, 0, 0.6, -Ln / 2 + 0.25, 10, 6); pil.scale.set(2.4, 0.45, 1.1);
+    if (!o.noBlanket) {
+      const bl = K.box(g, W - 0.02, 0.05, Ln * 0.55, o.blanket || m.blanket, 0, 0.58, Ln * 0.2);
+      bl.rotation.x = 0.02;
+      K.box(g, W + 0.02, 0.35, 0.03, o.blanket || m.blanket, 0, 0.42, Ln / 2 - 0.03);
+    }
+    L.solid(g, 0.02);
+    return g;
+  };
+  F.nightstand = function (L, parent, x, y, z, ry, o) {
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    K.box(g, 0.48, 0.6, 0.4, m.walnut, 0, 0.3, 0);
+    K.box(g, 0.52, 0.03, 0.44, m.walnut, 0, 0.615, 0);
+    const d = F.drawer(L, g, 0, 0.47, 0.02, 0.42, 0.14, 0.38, m.oak, o);
+    L.solid(g, 0.02);
+    return { g, drawer: d };
+  };
+  F.dresser = function (L, parent, x, y, z, ry, o) {
+    o = o || {};
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    const W = o.w || 1.2, rows = o.rows || 3;
+    K.box(g, W, 0.9, 0.48, m.walnut, 0, 0.45, 0);
+    K.box(g, W + 0.06, 0.04, 0.52, m.walnut, 0, 0.92, 0);
+    const drawers = [];
+    for (let r = 0; r < rows; r++) {
+      const cols = r === 0 && W > 1 ? 2 : 1;
+      for (let c = 0; c < cols; c++) {
+        const dw = (W - 0.08) / cols;
+        drawers.push(F.drawer(L, g, -W / 2 + 0.04 + dw / 2 + c * dw, 0.78 - r * 0.25, 0.02, dw - 0.03, 0.2, 0.44, m.oak, (o.locks && o.locks[drawers.length]) || {}));
+      }
+    }
+    if (o.mirror) {
+      K.box(g, W * 0.7, 0.8, 0.04, m.walnut, 0, 1.4, -0.2);
+      K.plane(g, W * 0.62, 0.7, K.phong(0xffffff, { map: T.mirror(), shininess: 120 }), 0, 1.4, -0.177);
+    }
+    L.solid(g, 0.02);
+    return { g, drawers };
+  };
+  // A wardrobe you can hide in
+  F.wardrobe = function (L, parent, x, y, z, ry, o) {
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    K.box(g, 1.1, 0.05, 0.6, m.walnut, 0, 2.05, 0);
+    K.box(g, 1.1, 2.0, 0.04, m.walnut, 0, 1.03, -0.28);
+    K.box(g, 0.04, 2.0, 0.6, m.walnut, -0.53, 1.03, 0); K.box(g, 0.04, 2.0, 0.6, m.walnut, 0.53, 1.03, 0);
+    K.box(g, 1.1, 0.06, 0.6, m.walnut, 0, 0.06, 0);
+    K.cyl(g, 0.012, 0.012, 1.0, m.chrome, 0, 1.75, -0.05, 6).rotation.z = Math.PI / 2;
+    [-0.3, 0.05, 0.3].forEach((px, i) => K.box(g, 0.02, 0.8, 0.4, m.books[i], px, 1.3, -0.05)); // hanging coats
+    const l = { panel: K.box(g, 0.52, 1.9, 0.022, m.walnut, -0.27, 1.05, 0.3) };
+    const r = { panel: K.box(g, 0.52, 1.9, 0.022, m.walnut, 0.27, 1.05, 0.3) };
+    [-0.05, 0.05].forEach((px) => K.sphere(g, 0.014, m.brass, px, 1.05, 0.32, 8, 6));
+    L.solid(g, 0.02, true);
+    // hiding spot: stand inside, peek out between the doors
+    g.updateMatrixWorld(true);
+    const eye = new THREE.Vector3(0, 1.55, 0.05).applyMatrix4(g.matrixWorld);
+    const out = new THREE.Vector3(0, 0, 1.1).applyMatrix4(g.matrixWorld);
+    const hide = L.add({ kind: 'hide', label: 'Hide in the wardrobe', meshes: [l.panel, r.panel], anchor: l.panel, eye, out, yaw: ry });
+    return { g, hide };
+  };
+
+  // ---------- living / dining ----------
+  F.armchair = function (L, parent, x, y, z, ry, o) {
+    o = o || {};
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    const fab = o.mat || m.beige;
+    const seat = K.sphere(g, 0.4, fab, 0, 0.38, 0.05, 14, 8); seat.scale.set(1.0, 0.32, 1.0);
+    const back = K.sphere(g, 0.4, fab, 0, 0.78, -0.3, 14, 8); back.scale.set(1.0, 0.95, 0.32);
+    [-1, 1].forEach((s) => { const a = K.sphere(g, 0.16, fab, s * 0.4, 0.55, 0.0, 10, 8); a.scale.set(0.8, 1.0, 2.6); });
+    K.box(g, 0.86, 0.26, 0.76, fab, 0, 0.16, 0);
+    [[-0.36, 0.3], [0.36, 0.3], [-0.36, -0.32], [0.36, -0.32]].forEach(([px, pz]) => K.cyl(g, 0.025, 0.02, 0.08, m.walnut, px, 0.04, pz, 6));
+    if (o.solid !== false) L.solid(g, 0.0);
+    return g;
+  };
+  F.sofa = function (L, parent, x, y, z, ry, o) {
+    o = o || {};
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    const fab = o.mat || m.floral, W = o.w || 1.9;
+    K.box(g, W, 0.3, 0.85, fab, 0, 0.2, 0);
+    for (let i = 0; i < 3; i++) { const c = K.sphere(g, 0.32, fab, -W / 3 + (i * W) / 3, 0.42, 0.05, 12, 6); c.scale.set(0.95, 0.32, 1.15); }
+    const b = K.box(g, W, 0.55, 0.22, fab, 0, 0.62, -0.32);
+    b.scale.y = 1;
+    [-1, 1].forEach((s) => { const a = K.sphere(g, 0.17, fab, s * (W / 2 - 0.05), 0.5, 0, 10, 8); a.scale.set(0.75, 1.0, 2.5); });
+    L.solid(g, 0.0);
+    return g;
+  };
+  F.table = function (L, parent, x, y, z, ry, o) {
+    o = o || {};
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    const W = o.w || 1.2, D = o.d || 0.8, H = o.h || 0.76, mat = o.mat || m.walnut;
+    K.box(g, W, 0.05, D, mat, 0, H, 0);
+    K.box(g, W - 0.1, 0.1, D - 0.1, mat, 0, H - 0.07, 0);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => K.cyl(g, 0.035, 0.028, H - 0.02, mat, sx * (W / 2 - 0.07), (H - 0.02) / 2, sz * (D / 2 - 0.07), 8));
+    if (o.cloth) { const c = K.box(g, W + 0.12, 0.012, D + 0.12, o.cloth, 0, H + 0.03, 0); c.scale.y = 1; K.box(g, W + 0.12, 0.18, 0.01, o.cloth, 0, H - 0.06, D / 2 + 0.06); K.box(g, W + 0.12, 0.18, 0.01, o.cloth, 0, H - 0.06, -D / 2 - 0.06); }
+    if (o.solid !== false) L.solid(g, 0.02);
+    return g;
+  };
+  F.chair = function (L, parent, x, y, z, ry, o) {
+    o = o || {};
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    const mat = o.mat || m.walnut;
+    K.box(g, 0.44, 0.05, 0.42, mat, 0, 0.46, 0);
+    K.box(g, 0.4, 0.03, 0.38, o.seat || m.red, 0, 0.495, 0);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => K.box(g, 0.04, 0.46, 0.04, mat, sx * 0.19, 0.23, sz * 0.18));
+    [-1, 1].forEach((sx) => K.box(g, 0.04, 0.55, 0.04, mat, sx * 0.19, 0.75, -0.19));
+    K.box(g, 0.42, 0.18, 0.03, mat, 0, 0.92, -0.19);
+    if (o.tipped) g.rotation.z = 1.45, g.position.y += 0.2;
+    if (o.solid !== false) L.solid(g, 0.0);
+    return g;
+  };
+  F.fireplace = function (L, parent, x, y, z, ry) {
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    K.box(g, 1.5, 1.2, 0.4, m.brick, 0, 0.6, 0);
+    K.box(g, 0.7, 0.6, 0.06, m.black, 0, 0.36, 0.18);
+    K.box(g, 0.66, 0.05, 0.25, m.ash, 0, 0.08, 0.05);
+    [-0.82, 0.82].forEach((px) => { K.box(g, 0.2, 1.25, 0.5, m.paint, px, 0.62, 0.05); K.box(g, 0.24, 0.1, 0.54, m.paint, px, 0.05, 0.05); });
+    K.box(g, 2.0, 0.08, 0.6, m.paint, 0, 1.28, 0.08);
+    K.box(g, 1.84, 0.12, 0.52, m.paint, 0, 1.2, 0.06);
+    const glow = K.glow(g, 0xff6020, 0.5, 0, 0.12, 0.12, 0.4);
+    for (let i = 0; i < 3; i++) { const lg = K.cyl(g, 0.04, 0.04, 0.45, K.lam(0x2a1a10), -0.1 + i * 0.1, 0.13, 0.05 + i * 0.03, 6); lg.rotation.z = Math.PI / 2; lg.rotation.y = 0.3 * i; }
+    L.solid(g, 0.02);
+    return { g, glow };
+  };
+  F.clock = function (L, parent, x, y, z, ry) {
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    K.box(g, 0.5, 0.25, 0.32, m.walnut, 0, 0.12, 0);
+    K.box(g, 0.4, 1.3, 0.26, m.walnut, 0, 0.9, 0);
+    K.box(g, 0.48, 0.45, 0.3, m.walnut, 0, 1.78, 0);
+    const face = K.cyl(g, 0.16, 0.16, 0.01, K.lam(0xe0d8c0), 0, 1.78, 0.155, 20); face.rotation.x = Math.PI / 2;
+    const hands = grp(g, 0, 1.78, 0.163);
+    K.box(hands, 0.01, 0.12, 0.004, m.black, 0, 0.05, 0).rotation.z = 0.6;
+    K.box(hands, 0.01, 0.09, 0.004, m.black, 0, 0.035, 0).rotation.z = -1.9;
+    K.plane(g, 0.24, 0.8, K.phong(0x1a1a14, { shininess: 100, specular: 0x444444 }), 0, 0.95, 0.132);
+    const pend = grp(g, 0, 1.4, 0.12); pend.userData.dynamic = true;
+    K.box(pend, 0.012, 0.5, 0.01, m.brass, 0, -0.25, 0);
+    K.cyl(pend, 0.06, 0.06, 0.012, m.brass, 0, -0.52, 0, 14).rotation.x = Math.PI / 2;
+    L.solid(g, 0.02);
+    return { g, pend };
+  };
+  F.rockingChair = function (L, parent, x, y, z, ry) {
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    const rock = grp(g, 0, 0, 0); rock.userData.dynamic = true;
+    [-0.22, 0.22].forEach((px) => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.02, 4, 16, 1.2), m.oak); r.rotation.set(0, Math.PI / 2, Math.PI + 0.97); r.position.set(px, 0.62, 0); rock.add(r); });
+    K.box(rock, 0.48, 0.04, 0.44, m.oak, 0, 0.45, 0);
+    [-1, 1].forEach((sx) => { K.box(rock, 0.04, 0.4, 0.04, m.oak, sx * 0.2, 0.25, 0.15); K.box(rock, 0.04, 0.95, 0.04, m.oak, sx * 0.2, 0.68, -0.2); });
+    for (let i = 0; i < 5; i++) K.box(rock, 0.025, 0.6, 0.02, m.oak, -0.16 + i * 0.08, 0.82, -0.2);
+    const cush = K.sphere(rock, 0.2, m.red, 0, 0.5, 0.02, 10, 6); cush.scale.set(1.1, 0.25, 1);
+    L.solid(g, 0.02);
+    return { g, rock };
+  };
+  F.tv = function (L, parent, x, y, z, ry) {
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    K.box(g, 0.8, 0.55, 0.45, m.walnut, 0, 0.27, 0);
+    K.box(g, 0.62, 0.5, 0.5, K.lam(0x3a3630), 0, 0.82, 0);
+    const scr = K.plane(g, 0.46, 0.36, K.basic(0xffffff, { map: T.staticTex() }), 0, 0.83, 0.252);
+    K.glow(g, 0x9ab0c0, 0.9, 0, 0.83, 0.32, 0.25);
+    [-0.12, 0.12].forEach((px) => { const a = K.cyl(g, 0.004, 0.004, 0.35, m.chrome, px, 1.2, -0.05, 4); a.rotation.z = px > 0 ? -0.5 : 0.5; });
+    L.solid(g, 0.02);
+    return { g, scr };
+  };
+  F.bookshelf = function (L, parent, x, y, z, ry, o) {
+    o = o || {};
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    const W = o.w || 1.0, H = o.h || 2.0, R = U.rng(o.seed || 7);
+    K.box(g, W, H, 0.03, m.walnut, 0, H / 2, -0.15);
+    [-W / 2, W / 2].forEach((px) => K.box(g, 0.03, H, 0.32, m.walnut, px, H / 2, 0));
+    const shelves = 5;
+    for (let s = 0; s <= shelves; s++) {
+      const sy = 0.05 + (s * (H - 0.1)) / shelves;
+      K.box(g, W, 0.03, 0.32, m.walnut, 0, sy, 0);
+      if (s === shelves) break;
+      let bx = -W / 2 + 0.04;
+      while (bx < W / 2 - 0.08) {
+        if (R() < 0.12) { bx += 0.1; continue; }
+        const bw = 0.03 + R() * 0.04, bh = 0.2 + R() * 0.12;
+        const b = K.box(g, bw, bh, 0.22, m.books[Math.floor(R() * m.books.length)], bx + bw / 2, sy + bh / 2 + 0.015, 0.02);
+        if (R() < 0.1) b.rotation.z = 0.3;
+        bx += bw + 0.004;
+      }
+    }
+    L.solid(g, 0.01, true);
+    return g;
+  };
+  F.chinaCabinet = function (L, parent, x, y, z, ry, o) {
+    o = o || {};
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    K.box(g, 1.1, 0.85, 0.45, m.walnut, 0, 0.42, 0);
+    K.box(g, 1.0, 1.1, 0.35, m.walnut, 0, 1.42, -0.04);
+    K.box(g, 1.15, 0.05, 0.5, m.walnut, 0, 0.87, 0);
+    for (let s = 0; s < 3; s++) {
+      K.box(g, 0.94, 0.02, 0.3, m.walnut, 0, 1.0 + s * 0.33, -0.04);
+      for (let p = 0; p < 4; p++) { const pl = K.cyl(g, 0.08, 0.08, 0.01, m.porcelain, -0.33 + p * 0.22, 1.1 + s * 0.33, -0.12, 14); pl.rotation.x = 1.3; }
+    }
+    const dl = F.drawer(L, g, -0.27, 0.68, 0.02, 0.5, 0.16, 0.4, m.oak, (o.locks && o.locks[0]) || {});
+    const dr = F.drawer(L, g, 0.27, 0.68, 0.02, 0.5, 0.16, 0.4, m.oak, (o.locks && o.locks[1]) || {});
+    const glassMat = K.phong(0x99aab0, { transparent: true, opacity: 0.25, shininess: 120, specular: 0xffffff, depthWrite: false });
+    const gl = F.hingedDoor(L, g, -0.24, 1.42, 0.14, 0.47, 1.05, glassMat, { label: 'Glass cabinet' });
+    const gr = F.hingedDoor(L, g, 0.24, 1.42, 0.14, 0.47, 1.05, glassMat, { label: 'Glass cabinet', right: true });
+    L.solid(g, 0.02);
+    return { g, drawers: [dl, dr], doors: [gl, gr] };
+  };
+
+  // ---------- kitchen ----------
+  // A run of base cabinets along local x: width W, with a mix of drawers and doors.
+  F.counter = function (L, parent, x, y, z, ry, o) {
+    o = o || {};
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    const W = o.w || 2.4, n = Math.round(W / 0.6);
+    K.box(g, W, 0.86, 0.58, m.green, 0, 0.43, 0);
+    K.box(g, W + 0.04, 0.04, 0.62, K.lam(0xc8c0a8, { map: T.concrete() }), 0, 0.88, 0.01);
+    const parts = [];
+    for (let i = 0; i < n; i++) {
+      const px = -W / 2 + 0.3 + i * 0.6;
+      if (o.sinkAt === i) {
+        K.box(g, 0.46, 0.02, 0.4, m.dark, px, 0.905, 0.02);
+        K.box(g, 0.4, 0.15, 0.34, K.lam(0x3a3a38), px, 0.84, 0.02);
+        const tap = K.cyl(g, 0.012, 0.012, 0.25, m.chrome, px, 1.02, -0.22, 6);
+        tap.rotation.x = 0.4;
+      }
+      if (o.stoveAt === i) {
+        K.box(g, 0.58, 0.9, 0.6, K.lam(0xd8d4c8), px, 0.45, 0.01);
+        [[-0.13, -0.12], [0.13, -0.12], [-0.13, 0.12], [0.13, 0.12]].forEach(([bx, bz]) => K.cyl(g, 0.07, 0.07, 0.015, m.black, px + bx, 0.91, bz, 12));
+        K.box(g, 0.5, 0.36, 0.01, K.mats.glass, px, 0.42, 0.315);
+        continue;
+      }
+      parts.push(F.drawer(L, g, px, 0.75, 0.02, 0.56, 0.14, 0.52, m.green, (o.locks && o.locks[parts.length]) || {}));
+      if (i !== o.sinkAt) parts.push(F.hingedDoor(L, g, px, 0.36, 0.3, 0.56, 0.6, m.green, { label: 'Cupboard' }));
+    }
+    if (o.upper) {
+      K.box(g, W, 0.7, 0.34, m.green, 0, 1.85, -0.12);
+      for (let i = 0; i < n; i++) if (i !== o.stoveAt) parts.push(F.hingedDoor(L, g, -W / 2 + 0.3 + i * 0.6, 1.85, 0.06, 0.56, 0.66, m.green, { label: 'Cupboard', right: i % 2 === 1 }));
+    }
+    L.solid(g, 0.02);
+    return { g, parts };
+  };
+  F.fridge = function (L, parent, x, y, z, ry, o) {
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    const body = K.lam(0xd8d2c0, { map: T.cloth('#e0dccc', 40) });
+    K.box(g, 0.75, 1.75, 0.04, body, 0, 0.88, -0.33);
+    [-0.355, 0.355].forEach((px) => K.box(g, 0.04, 1.75, 0.7, body, px, 0.88, 0));
+    K.box(g, 0.75, 0.04, 0.7, body, 0, 1.73, 0); K.box(g, 0.75, 0.1, 0.7, body, 0, 0.05, 0);
+    K.box(g, 0.66, 1.6, 0.6, K.lam(0x8a9088), 0, 0.88, -0.02).scale.z = 0.98;
+    const shelves = [0.45, 0.85, 1.25].map((sy) => { K.box(g, 0.66, 0.015, 0.55, K.phong(0xc8d0d4, { transparent: true, opacity: 0.6, depthWrite: false }), 0, sy, 0.02); return sy; });
+    const door = F.hingedDoor(L, g, 0, 0.88, 0.36, 0.75, 1.75, body, { label: 'Fridge', right: true });
+    K.box(door.piv, 0.03, 0.4, 0.04, m.chrome, -0.68, 0.2, 0.04);
+    L.solid(g, 0.02);
+    const light = K.glow(g, 0xd8f0ff, 0.6, 0, 1.4, 0.1, 0);
+    return { g, door, shelves, light };
+  };
+
+  // ---------- nursery ----------
+  F.crib = function (L, parent, x, y, z, ry) {
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    K.box(g, 1.2, 0.08, 0.65, m.paint, 0, 0.35, 0);
+    K.box(g, 1.1, 0.1, 0.58, m.sheet, 0, 0.43, 0);
+    [[-0.6, -0.32], [0.6, -0.32], [-0.6, 0.32], [0.6, 0.32]].forEach(([px, pz]) => K.box(g, 0.05, 1.0, 0.05, m.paint, px, 0.5, pz));
+    for (let i = 0; i < 12; i++) { K.box(g, 0.02, 0.55, 0.02, m.paint, -0.55 + i * 0.1, 0.68, -0.32); K.box(g, 0.02, 0.55, 0.02, m.paint, -0.55 + i * 0.1, 0.68, 0.32); }
+    K.box(g, 1.2, 0.04, 0.04, m.paint, 0, 0.96, -0.32); K.box(g, 1.2, 0.04, 0.04, m.paint, 0, 0.96, 0.32);
+    L.solid(g, 0.02);
+    return g;
+  };
+  F.rockingHorse = function (L, parent, x, y, z, ry) {
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    const b = K.sphere(g, 0.18, m.pine, 0, 0.45, 0, 10, 8); b.scale.set(0.7, 0.7, 1.6);
+    const n = K.cyl(g, 0.06, 0.08, 0.3, m.pine, 0, 0.62, -0.22, 8); n.rotation.x = -0.6;
+    const h = K.sphere(g, 0.08, m.pine, 0, 0.78, -0.33, 8, 6); h.scale.set(0.8, 0.9, 1.5);
+    [[-0.08, -0.15], [0.08, -0.15], [-0.08, 0.15], [0.08, 0.15]].forEach(([px, pz]) => { const l = K.cyl(g, 0.02, 0.02, 0.32, m.pine, px, 0.22, pz, 6); l.rotation.x = pz * 0.6; });
+    const r = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.015, 4, 16, 0.9), m.red); r.rotation.set(0, Math.PI / 2, Math.PI + 1.12); r.position.y = 0.62; g.add(r);
+    L.solid(g, 0.02);
+    return g;
+  };
+  F.toyChest = function (L, parent, x, y, z, ry, o) {
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    K.box(g, 0.8, 0.42, 0.45, m.toy[1], 0, 0.21, 0);
+    const piv = grp(g, 0, 0.42, -0.22); piv.userData.dynamic = true;
+    const lid = K.box(piv, 0.82, 0.05, 0.47, m.toy[2], 0, 0.025, 0.235);
+    const it = L.hinge({ pivot: piv, meshes: [lid], axis: 'x', angle: -1.6, label: 'Toy chest', locked: o && o.locked, anchor: lid });
+    L.solid(g, 0.02);
+    return { g, it, inside: grp(g, 0, 0.1, 0) };
+  };
+  // a small creepy doll built from the character rig
+  F.doll = function (L, parent, x, y, z, ry, seed) {
+    const C = G.Chars;
+    const d = C.create({ name: 'doll', skin: 0xe8d8c8, shirt: [0x8a2a3a, 0x3a5a8a, 0xd8c8a0][seed % 3], sleeve: 'short', pants: 0xe8e0d0, shoes: 0x202020, hair: [0xd8b060, 0x3a2010, 0x101010][seed % 3], heads: ['normal'], scale: 0.28 });
+    C.rest(d); C.sit(d);
+    d.parts.head.rotation.set(0.2, 0, 0.35);
+    d.root.position.set(x, y - 0.92 * 0.28 + 0.1, z); d.root.rotation.y = ry;
+    parent.add(d.root);
+    K.mergeStatic(d.root);
+    return d;
+  };
+
+  // ---------- basement ----------
+  F.steelTable = function (L, parent, x, y, z, ry, o) {
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    K.box(g, 0.8, 0.04, 2.0, m.steel, 0, 0.88, 0);
+    K.box(g, 0.84, 0.06, 2.04, m.steel, 0, 0.85, 0);
+    [[-0.32, -0.85], [0.32, -0.85], [-0.32, 0.85], [0.32, 0.85]].forEach(([px, pz]) => K.cyl(g, 0.03, 0.03, 0.84, m.steel, px, 0.42, pz, 8));
+    K.box(g, 0.7, 0.03, 1.8, m.steel, 0, 0.25, 0);
+    L.solid(g, 0.02);
+    return g;
+  };
+  // wall of pull-out body drawers (cols x rows); each returns a drawer with a tray
+  F.bodyDrawers = function (L, parent, x, y, z, ry, o) {
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    const cols = o.cols || 3, rows = o.rows || 2, W = cols * 0.75;
+    K.box(g, W + 0.1, rows * 0.7 + 0.15, 2.0, K.lam(0x9aa4a6, { map: T.metal() }), 0, (rows * 0.7) / 2 + 0.35, -1.06);
+    const drawers = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const px = -W / 2 + 0.375 + c * 0.75, py = 0.6 + r * 0.7;
+      const dg = grp(g, px, py, 0); dg.userData.dynamic = true;
+      const front = K.box(dg, 0.68, 0.6, 0.04, m.steel, 0, 0, 0.02);
+      K.box(dg, 0.12, 0.03, 0.04, m.chrome, 0, 0.12, 0.06);
+      K.plane(dg, 0.14, 0.07, K.lam(0xffffff, { map: T.label(['NO. ' + (r * cols + c + 1)], '#e8e4d8', '#222', 128, 64) }), 0, -0.15, 0.041);
+      K.box(dg, 0.6, 0.03, 1.9, m.steel, 0, -0.26, -0.95);
+      const it = L.drawer({ group: dg, meshes: [front], dir: { x: 0, z: 1 }, dist: 1.6, label: 'Body drawer' });
+      drawers.push({ g: dg, it, slab: grp(dg, 0, -0.24, -0.95) });
+    }
+    L.solid(g, 0.02, true);
+    return { g, drawers };
+  };
+  F.fuseBox = function (L, parent, x, y, z, ry) {
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    K.box(g, 0.7, 0.9, 0.16, K.lam(0x5a6066, { map: T.metal() }), 0, 1.45, 0);
+    K.plane(g, 0.34, 0.12, K.lam(0xffffff, { map: T.label(['DANGER', 'HIGH VOLTAGE'], '#d8b020', '#111', 256, 96) }), 0, 1.95, 0.081);
+    const slots = [];
+    for (let i = 0; i < 4; i++) {
+      const sx = -0.24 + i * 0.16;
+      K.box(g, 0.1, 0.22, 0.02, m.black, sx, 1.42, 0.082);
+      const fuse = grp(g, sx, 1.42, 0.1); fuse.visible = false;
+      const c = K.cyl(fuse, 0.018, 0.018, 0.12, K.lam(0xd8d0b8), 0, 0, 0, 10); c.scale.set(1, 1, 1);
+      K.cyl(fuse, 0.02, 0.02, 0.02, m.brass, 0, 0.06, 0, 10); K.cyl(fuse, 0.02, 0.02, 0.02, m.brass, 0, -0.06, 0, 10);
+      const led = K.sphere(g, 0.012, K.basic(0x401010), sx, 1.62, 0.09, 6, 4);
+      slots.push({ fuse, led });
+    }
+    const lever = grp(g, 0.27, 1.2, 0.1); lever.userData.dynamic = true;
+    K.box(lever, 0.03, 0.18, 0.03, m.black, 0, 0.08, 0);
+    const it = L.add({ kind: 'fusebox', label: 'Fuse box', meshes: [g.children[0]], anchor: g.children[0], slots, lever });
+    L.solid(g, 0.02);
+    return { g, it };
+  };
+  F.generator = function (L, parent, x, y, z, ry) {
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    K.box(g, 1.1, 0.7, 0.6, K.lam(0x7a2a20, { map: T.metal() }), 0, 0.45, 0);
+    K.cyl(g, 0.22, 0.22, 0.6, m.rust, 0.3, 0.6, 0, 12).rotation.x = Math.PI / 2;
+    K.box(g, 1.2, 0.1, 0.7, m.dark, 0, 0.05, 0);
+    for (let i = 0; i < 6; i++) K.box(g, 0.02, 0.5, 0.55, m.dark, -0.4 + i * 0.08, 0.45, 0);
+    L.solid(g, 0.02);
+    return g;
+  };
+  F.boiler = function (L, parent, x, y, z, ry) {
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    K.cyl(g, 0.5, 0.5, 1.8, m.rust, 0, 0.9, 0, 16);
+    K.sphere(g, 0.5, m.rust, 0, 1.8, 0, 16, 8).scale.y = 0.4;
+    K.cyl(g, 0.08, 0.08, 1.2, m.dark, 0, 2.4, 0, 8);
+    const gauge = K.cyl(g, 0.08, 0.08, 0.03, K.lam(0xe0d8c0), 0, 1.3, 0.5, 14); gauge.rotation.x = Math.PI / 2;
+    L.solid(g, 0.02);
+    return g;
+  };
+  F.shelf = function (L, parent, x, y, z, ry, o) {
+    o = o || {};
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    const W = o.w || 1.4, R = U.rng(o.seed || 3);
+    [-W / 2, W / 2].forEach((px) => { K.box(g, 0.04, 1.9, 0.04, m.dark, px, 0.95, -0.17); K.box(g, 0.04, 1.9, 0.04, m.dark, px, 0.95, 0.17); });
+    const levels = [0.1, 0.6, 1.1, 1.6];
+    levels.forEach((sy) => {
+      K.box(g, W, 0.025, 0.38, o.mat || m.pine, 0, sy, 0);
+      for (let i = 0; i < 5; i++) {
+        if (R() < 0.35) continue;
+        const px = -W / 2 + 0.15 + R() * (W - 0.3);
+        if (R() < 0.5) K.cyl(g, 0.05, 0.05, 0.14, R() < 0.5 ? K.lam(0x7a6a40) : K.phong(0x9ab08a, { transparent: true, opacity: 0.6, depthWrite: false }), px, sy + 0.08, (R() - 0.5) * 0.2, 10);
+        else K.box(g, 0.2, 0.16, 0.18, K.lam(0x8a7050, { map: T.cloth('#b09070', 41) }), px, sy + 0.09, 0);
+      }
+    });
+    L.solid(g, 0.02);
+    return { g, levels };
+  };
+  F.cage = function (L, parent, x, y, z, ry, o) {
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    const W = 1.4, D = 1.2, H = 1.3;
+    K.box(g, W, 0.04, D, m.rust, 0, 0.02, 0); K.box(g, W, 0.04, D, m.rust, 0, H, 0);
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10;
+      K.cyl(g, 0.012, 0.012, H, m.rust, -W / 2 + t * W, H / 2, -D / 2, 4);
+      K.cyl(g, 0.012, 0.012, H, m.rust, -W / 2 + t * W, H / 2, D / 2, 4);
+      if (i % 2 === 0) { K.cyl(g, 0.012, 0.012, H, m.rust, -W / 2, H / 2, -D / 2 + t * D, 4); K.cyl(g, 0.012, 0.012, H, m.rust, W / 2, H / 2, -D / 2 + t * D, 4); }
+    }
+    L.solid(g, 0.02, false);
+    return g;
+  };
+  F.securityDesk = function (L, parent, x, y, z, ry) {
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    K.box(g, 2.2, 0.05, 0.75, m.walnut, 0, 0.76, 0);
+    [-1.0, 1.0].forEach((px) => K.box(g, 0.05, 0.76, 0.7, m.walnut, px, 0.38, 0));
+    K.box(g, 0.45, 0.04, 0.16, m.black, 0, 0.8, 0.15); // keyboard
+    K.box(g, 2.3, 1.2, 0.3, K.lam(0x2a2a2a), 0, 1.45, -0.25);
+    const screens = [];
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
+      const sx = -0.7 + c * 0.7, sy = 1.2 + r * 0.52;
+      K.box(g, 0.62, 0.46, 0.3, K.lam(0x3a3a36), sx, sy, -0.22);
+      screens.push(K.plane(g, 0.54, 0.38, K.basic(0xffffff), sx, sy, -0.069));
+    }
+    K.box(g, 0.1, 0.12, 0.08, K.lam(0x2a2a2a), 0.8, 0.84, 0.1);
+    K.cyl(g, 0.04, 0.035, 0.1, K.lam(0xd8d0c0), -0.75, 0.83, 0.15, 10); // coffee cup
+    L.solid(g, 0.02, true);
+    const it = L.add({ kind: 'cctv', label: 'Use the security cameras', meshes: screens.slice(), anchor: screens[1] });
+    return { g, screens, it };
+  };
+  // CCTV camera on a wall bracket (just for looks; the real view is a 3D camera)
+  F.cctvCam = function (L, parent, x, y, z, ry) {
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    K.box(g, 0.04, 0.04, 0.16, m.dark, 0, 0, -0.08);
+    const body = K.box(g, 0.1, 0.09, 0.22, K.lam(0xd0d0c8), 0, -0.05, 0.06);
+    body.rotation.x = 0.35;
+    K.sphere(g, 0.008, K.basic(0xff2010), 0.03, -0.02, 0.0, 6, 4);
+    return g;
+  };
+
+  // ---------- misc ----------
+  F.trashBag = function (parent, x, y, z, s) {
+    const m = mats();
+    const b = K.sphere(parent, 0.26 * (s || 1), K.phong(0x141414, { shininess: 60, specular: 0x333333 }), x, y + 0.2 * (s || 1), z, 10, 8);
+    b.scale.set(1, 0.85, 0.9);
+    const t = K.cyl(parent, 0.03, 0.06, 0.1, K.phong(0x141414, { shininess: 60 }), x, y + 0.42 * (s || 1), z, 6);
+    t.rotation.z = 0.3;
+    return b;
+  };
+  F.debris = function (parent, x0, z0, x1, z1, y, n, seed) {
+    const m = mats(), R = U.rng(seed || 9);
+    for (let i = 0; i < n; i++) {
+      const k = R();
+      const px = U.lerp(x0, x1, R()), pz = U.lerp(z0, z1, R());
+      if (k < 0.35) K.box(parent, 0.04 + R() * 0.08, 0.01, 0.03 + R() * 0.06, R() < 0.5 ? m.paper : m.ash, px, y + 0.005, pz).rotation.y = R() * 3;
+      else if (k < 0.55) { const b = K.cyl(parent, 0.03, 0.03, 0.2, K.phong(0x3a5a2a, { shininess: 90 }), px, y + 0.03, pz, 8); b.rotation.z = Math.PI / 2; b.rotation.y = R() * 3; }
+      else K.box(parent, 0.05 + R() * 0.1, 0.02, 0.05 + R() * 0.1, m.pine, px, y + 0.01, pz).rotation.y = R() * 3;
+    }
+  };
+  F.frame = function (parent, x, y, z, ry, seed, w, h) {
+    const m = mats();
+    const g = grp(parent, x, y, z, ry);
+    K.box(g, (w || 0.34) + 0.06, (h || 0.42) + 0.06, 0.03, m.brass, 0, 0, 0);
+    K.plane(g, w || 0.34, h || 0.42, K.lam(0xffffff, { map: T.portrait(seed) }), 0, 0, 0.017);
+    g.rotation.z = (seed % 3 - 1) * 0.05;
+    return g;
+  };
+  F.rug = function (parent, x, y, z, w, d, style, ry) {
+    const r = K.plane(parent, w, d, K.lam(0xffffff, { map: T.rug(style || 'red') }), x, y + 0.006, z);
+    r.rotation.set(-Math.PI / 2, 0, ry || 0);
+    return r;
+  };
+  F.mannequin = function (L, parent, x, y, z, ry) {
+    const g = grp(parent, x, y, z, ry);
+    const mat = K.lam(0xd0c0a8);
+    const torso = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.13, 0.02], [0.12, 0.2], [0.15, 0.36], [0.16, 0.48], [0.1, 0.58], [0.04, 0.62], [0, 0.64]].map(([r, h]) => new THREE.Vector2(r, h)), 16), mat);
+    torso.scale.z = 0.7; torso.position.y = 0.95; g.add(torso);
+    K.cyl(g, 0.015, 0.015, 0.95, mats().walnut, 0, 0.48, 0, 6);
+    K.cyl(g, 0.2, 0.22, 0.04, mats().walnut, 0, 0.02, 0, 12);
+    L.solid(g, 0.02);
+    return g;
+  };
+  F.sewingTable = function (L, parent, x, y, z, ry) {
+    const m = mats();
+    const g = F.table(L, parent, x, y, z, ry, { w: 1.0, d: 0.55, solid: false });
+    K.box(g, 0.4, 0.18, 0.18, m.black, 0, 0.88, 0);
+    K.box(g, 0.08, 0.28, 0.16, m.black, 0.16, 0.95, 0);
+    K.box(g, 0.32, 0.06, 0.16, m.black, -0.02, 1.08, 0);
+    K.cyl(g, 0.05, 0.05, 0.03, m.chrome, 0.24, 1.0, 0, 10).rotation.z = Math.PI / 2;
+    L.solid(g, 0.02);
+    return g;
+  };
+  F.washer = function (L, parent, x, y, z, ry) {
+    const g = grp(parent, x, y, z, ry);
+    K.box(g, 0.62, 0.86, 0.6, K.lam(0xd8d4c8, { map: T.cloth('#e0dccc', 42) }), 0, 0.43, 0);
+    const p = K.cyl(g, 0.2, 0.2, 0.02, K.mats.glass, 0, 0.45, 0.305, 18); p.rotation.x = Math.PI / 2;
+    const r = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.025, 6, 18), mats().chrome); r.position.set(0, 0.45, 0.31); g.add(r);
+    L.solid(g, 0.02);
+    return g;
+  };
+
+  G.Furniture = F;
+})(window.Game);

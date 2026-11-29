@@ -1,17 +1,21 @@
 // Boots the game: renderer, scenes, menus, the state machine and the main loop.
-// States: loading -> splash -> title -> cutscene -> play  (paused can come from cutscene/play)
+// States: loading > splash > title > cutscene > play
+//         play <-> inventory / reading (a note) / cctv (security cameras) / caught / paused
 (function (G) {
   const U = G.U, S = G.Settings, A = G.Audio, FX = G.FX, I = G.Input;
-  const game = { state: 'loading', pausedFrom: null, flags: {} };
+  const game = { state: 'loading', pausedFrom: null, flags: {}, notes: [] };
   G.game = game;
-  let renderer, camera, scenes, cast, player, director, ctx;
+  let renderer, camera, scenes, cast, player, director, ctx, house, pig;
   let activeKey = 'forest';
   let last = 0, simTime = 0, titleT = 0, skipHold = 0, skipShow = 0, fpsAcc = 0, fpsFrames = 0;
   let shadowsOn = false;
+  let cctvIndex = 0, monitorI = 0, caughtT = 0;
+  const monitorRT = [];
+  const lightRef = new THREE.Vector3(), _v = new THREE.Vector3();
   const $ = (id) => document.getElementById(id);
 
   // ---------- screens ----------
-  const SCREENS = ['loading', 'splash', 'title-screen', 'pause-screen', 'settings-screen', 'controls-screen', 'click-to-play', 'inventory-screen'];
+  const SCREENS = ['loading', 'splash', 'title-screen', 'pause-screen', 'settings-screen', 'controls-screen', 'click-to-play', 'inventory-screen', 'note-screen'];
   let backTo = 'title-screen';
   function show(id) {
     SCREENS.forEach((s) => { $(s).hidden = s !== id; });
@@ -41,12 +45,14 @@
     }
     if (camera) { camera.fov = S.get('fov'); camera.updateProjectionMatrix(); }
     $('fps').hidden = !S.get('showFps');
+    if (renderer) G.Post.resize(renderer);
   }
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
     renderer.setSize(w, h, false);
     camera.aspect = w / Math.max(1, h);
     camera.updateProjectionMatrix();
+    G.Post.resize(renderer);
   }
 
   // ---------- flow ----------
@@ -65,14 +71,21 @@
       A.state.owl.on = true; A.state.owl.acc = 3; A.state.crickets.on = true;
     }
   }
+  function resetWorld() {
+    game.flags = { fusesFound: 0, caught: 0 };
+    game.notes = [];
+    G.Inventory.reset();
+    scenes.bath.resetPickups();
+    house.L.reset();
+    pig.reset();
+    scenes.bath.props.underDoor.visible = true; scenes.bath.props.underGlow.visible = true;
+  }
   function newGame() {
     A.init(); A.resume();
     A.stopAll(0.4);
     hideAll();
     FX.reset();
-    game.flags = {};
-    G.Inventory.reset();
-    scenes.bath.resetPickups();
+    resetWorld();
     game.state = 'cutscene';
     skipShow = 5;
     director.start(0);
@@ -83,7 +96,7 @@
     FX.to('letterbox', 0, 0.6);
     FX.hud(true);
     FX.skip(false);
-    FX.hint('<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp; <kbd>Mouse</kbd> look &nbsp; <kbd>E</kbd> examine &nbsp; <kbd>I</kbd> inventory &nbsp; <kbd>C</kbd> crouch &nbsp; <kbd>Shift</kbd> hurry &nbsp; <kbd>Esc</kbd> pause', 9);
+    FX.hint('<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp; <kbd>Mouse</kbd> look &nbsp; <kbd>E</kbd> use &nbsp; <kbd>I</kbd> inventory &nbsp; <kbd>C</kbd> crouch &nbsp; <kbd>Shift</kbd> hurry &nbsp; <kbd>Esc</kbd> pause', 9);
     if (!I.locked) show('click-to-play');
   }
   function skipCutscene() {
@@ -108,30 +121,33 @@
     game.state = game.pausedFrom;
     $('app').classList.remove('paused');
     hideAll();
-    if (game.state === 'play') { I.requestLock(); if (!I.locked && !game.dragMode) show('click-to-play'); }
+    if (game.state === 'play') relock();
+  }
+  function relock() {
+    if (game.dragMode) return;
+    I.requestLock();
+    setTimeout(() => { if (game.state === 'play' && !I.locked) show('click-to-play'); }, 350);
   }
   function quitToTitle() {
-    $('app').classList.remove('paused');
+    $('app').classList.remove('paused', 'cctv');
     director.stop();
     player.deactivate();
+    pig.reset();
     A.resume();
     A.stopAll(0.6);
     I.exitLock();
     goTitle();
   }
 
-  // ---------- examining things ----------
+  // ---------- objectives ----------
+  function fuseObjective() {
+    const fb = house.fuseBox.it;
+    if (fb.powered) FX.objective('The power is back on. Something in the house just woke up...');
+    else FX.objective('Find the fuses (' + game.flags.fusesFound + '/4) for the fuse box in the basement');
+  }
+
+  // ---------- examining & using things ----------
   const LINES = {
-    door() {
-      A.rattle();
-      FX.shake(0.08);
-      if (!game.flags.doorTried) {
-        game.flags.doorTried = true;
-        setTimeout(() => FX.objective('Find something to pick the lock'), 1800);
-        return 'Locked from the outside. There’s a keyhole... if I had something thin and stiff, I could try to pick it.';
-      }
-      return 'Still locked. I need something to pick it with.';
-    },
     window: () => 'Boarded up tight. The nails are rusted in deep.',
     mirror: () => 'Somebody wrote on the glass. “DON’T PULL IT.”',
     cabinet: () => { A.rattle(); return 'The cabinet door is rusted shut. Maybe I can pry it open later.'; },
@@ -143,31 +159,168 @@
     iv: () => 'Whatever is in this bag is keeping me alive. I can’t leave it behind.',
     port: () => { A.clank(0.06); return 'It’s screwed into my chest. The valve has a strange little keyhole. I’d need some kind of special tool to get it out.'; },
   };
+  function prompt(it) {
+    const lock = it.locked && !it.open ? ' (locked)' : '';
+    switch (it.kind) {
+      case 'door': return (it.open ? 'Close ' : 'Open ') + it.label.toLowerCase() + lock;
+      case 'drawer': return (it.open ? 'Close ' : 'Open ') + it.label.toLowerCase() + lock;
+      case 'pickup': return 'Pick up ' + it.label;
+      case 'note': return 'Read ' + it.label;
+      case 'examine': return 'Examine ' + it.label;
+      case 'hide': return it.label;
+      case 'fusebox': return 'Use the fuse box (' + (it.count || 0) + '/4)';
+      case 'cctv': return it.label;
+      default: return it.label;
+    }
+  }
+  G.Interact = { prompt };
+
   function examine() {
+    if (player.hidden) { player.unhide(); return; }
     const it = player.interact();
     if (!it) return;
-    if (it.pickup) { pickUp(it); return; }
-    if (!LINES[it.name]) return;
-    FX.message(LINES[it.name](), 4.6);
+    useIt(it);
+    player.refreshPrompt();
+  }
+  function useIt(it) {
+    switch (it.kind) {
+      case 'door': case 'drawer': {
+        if (it.locked && !it.open) { tryLocked(it); return; }
+        const was = it.open;
+        it.setOpen(!it.open, false, 'player');
+        if (it.isBathDoor && !was && !game.flags.leftBath) bathDoorOpened();
+        return;
+      }
+      case 'pickup': pickUp(it); return;
+      case 'note': openNote(it); return;
+      case 'examine': FX.message(LINES[it.name] ? LINES[it.name]() : it.text, 4.6); return;
+      case 'hide': player.hide(it); return;
+      case 'fusebox': useFuseBox(it); return;
+      case 'cctv': enterCctv(); return;
+      default:
+    }
+  }
+  function tryLocked(it) {
+    if (it.locked === 'pick') {
+      if (G.Inventory.has('lockpick')) { startPick(it); return; }
+      A.rattle(); FX.shake(0.06);
+      if (it.isBathDoor) {
+        if (!game.flags.doorTried) {
+          game.flags.doorTried = true;
+          setTimeout(() => FX.objective('Find something to pick the lock'), 1800);
+          FX.message('Locked from the outside. There’s a keyhole... if I had something thin and stiff, I could try to pick it.', 4.6);
+        } else FX.message(G.Inventory.has('fork') && G.Inventory.has('scrap') ? 'I could make a lockpick out of the fork and the scrap. (Open the inventory and Combine them.)' : 'Still locked. I need something to pick it with.', 4.6);
+      } else FX.message('Locked. I could pick it if I had a lockpick.', 3.5);
+      return;
+    }
+    if (it.locked && it.locked.indexOf('key:') === 0) {
+      if (G.Inventory.has('key')) {
+        G.Inventory.removeOne('key');
+        it.locked = null; A.lockTurn();
+        it.setOpen(true, false, 'player');
+        FX.message('The Basement Key turns. Stairs lead down into the dark.', 4.5);
+      } else { A.rattle(); FX.message('Locked tight. A big old keyhole... I need the key for this one.', 3.5); }
+    }
+  }
+  // hold E to pick a lock
+  function startPick(it) { game.pick = { it, t: 0, tick: 0 }; $('pick').classList.add('show'); }
+  function updatePick(dt) {
+    const p = game.pick;
+    if (!p) return;
+    if (!(I.down('KeyE') || I.down('KeyF')) || player.focus !== p.it) { game.pick = null; $('pick').classList.remove('show'); return; }
+    p.t += dt; p.tick -= dt;
+    if (p.tick <= 0) { p.tick = 0.22 + Math.random() * 0.15; A.click(0.12 + Math.random() * 0.1); house.L.noise(player.pos, 1.5); }
+    $('pick').querySelector('.fill').style.transform = 'scaleX(' + Math.min(1, p.t / 2.2) + ')';
+    if (p.t >= 2.2) {
+      game.pick = null; $('pick').classList.remove('show');
+      G.Inventory.removeOne('lockpick');
+      p.it.locked = null;
+      A.lockTurn();
+      p.it.setOpen(true, false, 'player');
+      FX.message(p.it.isBathDoor ? 'Click. The lock gives, and the pick snaps in half. I’m out.' : 'Click. It’s open, but the lockpick snapped.', 4);
+      if (p.it.isBathDoor && !game.flags.leftBath) bathDoorOpened();
+      player.refreshPrompt();
+    }
+  }
+  function bathDoorOpened() {
+    game.flags.leftBath = true;
+    scenes.bath.props.underDoor.visible = false; scenes.bath.props.underGlow.visible = false;
+    setTimeout(() => {
+      if (game.state !== 'play') return;
+      A.slam(0.35); setTimeout(() => A.creak(0.2, 1.2), 700);
+      FX.message('...Footsteps. Heavy ones, somewhere below me. I’m not alone in this house.', 5);
+      fuseObjective();
+      pig.activate();
+    }, 2500);
   }
   function pickUp(it) {
     const added = G.Inventory.add(it.pickup);
     if (!added) { FX.message('No room for that. Move things around in your inventory.', 3); return; }
-    scenes.bath.take(it);
+    it.taken = true;
+    if (it.bathItem) scenes.bath.take(it.bathItem);
+    if (it.group) it.group.visible = false;
     player.clearFocus();
     A.rustle(0.3); A.clank(0.06);
+    house.L.noise(player.pos, 1.5);
     let text = 'Picked up the ' + it.label + '.';
     if (!game.flags.invHint) { game.flags.invHint = true; text += ' Press I to look at your inventory.'; }
-    if (G.Inventory.has('fork') && G.Inventory.has('scrap')) text = 'A fork and a strip of metal. If I bend them right... maybe I could pick that lock.';
-    FX.message(text, 4.6);
+    if (it.pickup === 'fuse') { game.flags.fusesFound++; fuseObjective(); text = 'A fuse. (' + game.flags.fusesFound + ' of 4)'; }
+    if ((it.pickup === 'fork' || it.pickup === 'scrap') && G.Inventory.has('fork') && G.Inventory.has('scrap')) text = 'A fork and a strip of metal. Open the inventory and Combine them into a lockpick.';
+    FX.message(text, 4.2);
+  }
+  function useFuseBox(it) {
+    it.count = it.count || 0;
+    if (it.powered) { FX.message('All four fuses are in. The panel hums.', 3); return; }
+    const n = G.Inventory.count('fuse');
+    if (!n) { FX.message('The fuse box has four empty slots (' + it.count + ' of 4 filled). I need fuses.', 3.5); return; }
+    for (let k = 0; k < n && it.count < 4; k++) {
+      G.Inventory.removeOne('fuse');
+      const s = it.slots[it.count];
+      s.fuse.visible = true; s.led.material.color.setHex(0x30ff60);
+      it.count++;
+    }
+    A.clank(0.2);
+    house.L.noise(player.pos, 3);
+    if (it.count >= 4) {
+      it.powered = true;
+      house.L.tween(it.lever, 'rotation', 'x', -1.2, 0.4);
+      setTimeout(() => { A.hit(); A.loop('buzz', 0.02, 1); FX.shake(0.2); }, 450);
+      FX.message('The last fuse clicks in. The lights surge, and somewhere above, a heavy lock clunks open...', 5);
+      game.flags.power = true;
+    } else FX.message('Fuse in. ' + it.count + ' of 4.', 3);
+    fuseObjective();
+    player.refreshPrompt();
+  }
+
+  // ---------- notes ----------
+  function openNote(it) {
+    if (!game.notes.find((n) => n.title === it.title)) game.notes.push({ title: it.title, text: it.text });
+    if (!it.taken) { it.taken = true; if (it.group) it.group.visible = false; }
+    showNote(it.title, it.text, 'play');
+  }
+  function showNote(title, text, from) {
+    game.readFrom = from;
+    game.state = 'reading';
+    I.exitLock();
+    FX.prompt(null);
+    $('note-title').textContent = title; $('note-text').textContent = text;
+    show('note-screen');
+    A.rustle(0.2);
+  }
+  function closeNote() {
+    if (game.state !== 'reading') return;
+    if (game.readFrom === 'inventory') { game.state = 'inventory'; show('inventory-screen'); G.InvUI.render(); return; }
+    game.state = 'play'; hideAll(); relock();
   }
 
   // ---------- inventory ----------
   function openInventory() {
     if (game.state !== 'play') return;
     game.state = 'inventory';
+    game.pick = null; $('pick').classList.remove('show');
     I.exitLock();
     FX.prompt(null);
+    G.InvUI.notes = game.notes;
     G.InvUI.show();
     show('inventory-screen');
     A.rustle(0.25);
@@ -178,9 +331,83 @@
     game.state = 'play';
     hideAll();
     A.rustle(0.15);
-    if (!game.dragMode) {
-      I.requestLock();
-      setTimeout(() => { if (game.state === 'play' && !I.locked) show('click-to-play'); }, 350);
+    relock();
+  }
+  function useItem(item) {
+    if (item.id === 'water') {
+      G.Inventory.remove(item);
+      player.stamina = 100; player.boost = 25; player.tired = false;
+      A.noise({ filter: 'bandpass', freq: 600, Q: 1, vol: 0.18, attack: 0.1, hold: 0.8, release: 0.3 });
+      FX.message('Cold and clean. I can breathe again. (Hurrying won’t tire you for a while.)', 4);
+      return true;
+    }
+    if (item.id === 'bandage') {
+      G.Inventory.remove(item);
+      player.stamina = Math.min(100, player.stamina + 40);
+      FX.message('You re-wrap the stitches on your side. It still hurts, but it’s stopped seeping.', 4);
+      return true;
+    }
+    return false;
+  }
+
+  // ---------- security cameras ----------
+  function enterCctv() {
+    game.state = 'cctv';
+    $('app').classList.add('cctv');
+    FX.prompt(null); FX.hud(false);
+    switchCam(0);
+  }
+  function exitCctv() {
+    game.state = 'play';
+    $('app').classList.remove('cctv');
+    FX.hud(true);
+    A.click(0.2);
+  }
+  function switchCam(d) {
+    const cams = house.L.cams;
+    cctvIndex = (cctvIndex + d + cams.length) % cams.length;
+    $('cctv-name').textContent = 'CAM ' + (cctvIndex + 1) + ' — ' + cams[cctvIndex].name.toUpperCase();
+    FX.set('white', 0.35); FX.to('white', 0, 0.35);
+    A.noise({ filter: 'highpass', freq: 2000, vol: 0.08, attack: 0.01, hold: 0.15, release: 0.1 });
+  }
+
+  // ---------- getting caught ----------
+  function onCaught() {
+    if (game.state !== 'play' && game.state !== 'cctv' && game.state !== 'inventory') return;
+    if (game.state === 'cctv') exitCctv();
+    game.state = 'caught';
+    caughtT = 0;
+    game.pick = null; $('pick').classList.remove('show');
+    FX.prompt(null);
+    A.stinger(true); FX.shake(0.9);
+    A.tone({ freq: 650, freqEnd: 1400, glide: 0.4, type: 'sawtooth', vol: 0.14, attack: 0.02, hold: 0.4, release: 0.3, filter: 'bandpass', ff: 1300, Q: 2 });
+  }
+  function updateCaught(dt) {
+    caughtT += dt;
+    if (caughtT < 1.4) {
+      // turn to face him as he lunges
+      pig.ch.parts.head.getWorldPosition(_v);
+      const dx = _v.x - camera.position.x, dz = _v.z - camera.position.z, dy = _v.y + 0.1 - camera.position.y;
+      player.yaw = U.dampAngle(player.yaw, Math.atan2(-dx, -dz), 10, dt);
+      player.pitch = U.damp(player.pitch, Math.atan2(dy, Math.hypot(dx, dz)), 10, dt);
+      if (player.hidden) player.unhide();
+      player.placeCamera(camera);
+      pig.ch.parts.shR.rotation.x = 2.2; pig.ch.parts.shL.rotation.x = 1.6;
+      if (caughtT > 0.55 && FX.get('fade') < 0.05) FX.to('fade', 1, 0.7);
+    } else if (!game.flags.respawning) {
+      game.flags.respawning = true;
+      game.flags.caught++;
+      FX.chapter('He caught you.', 'Caught ' + game.flags.caught + (game.flags.caught === 1 ? ' time' : ' times'), 2.6);
+    } else if (caughtT > 4.2) {
+      player.spawn(-0.42, 0.06, -Math.PI / 2, -0.1);
+      const bd = house.L.doors.find((d) => d.isBathDoor);
+      if (bd) bd.setOpen(false, true);
+      const far = house.L.nodes.find((n) => n.id === 'corridor5');
+      pig.place(far.p, 0); pig.state = 'patrol'; pig.wait = 8; pig.path = [];
+      FX.to('fade', 0, 1.5);
+      FX.message('He dragged me back to the bathroom. My chest is throbbing.', 4.5);
+      game.flags.respawning = false;
+      game.state = 'play';
     }
   }
 
@@ -188,10 +415,7 @@
   function bindUI() {
     const hover = (e) => { if (e.target.closest('button')) A.uiHover(); };
     document.querySelectorAll('.screen').forEach((s) => s.addEventListener('mouseover', hover));
-    $('splash').addEventListener('click', () => {
-      A.init(); A.resume();
-      goTitle();
-    });
+    $('splash').addEventListener('click', () => { A.init(); A.resume(); goTitle(); });
     $('btn-new').addEventListener('click', () => { A.uiClick(); newGame(); });
     $('btn-settings').addEventListener('click', () => { A.uiClick(); openSettings('title-screen'); });
     $('btn-controls').addEventListener('click', () => { A.uiClick(); backTo = 'title-screen'; show('controls-screen'); });
@@ -204,7 +428,10 @@
     document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => { A.uiClick(); show(backTo); }));
     $('btn-reset').addEventListener('click', () => { A.uiClick(); S.reset(); S.buildUI($('settings-list')); });
     $('btn-inv-close').addEventListener('click', () => { A.uiClick(); closeInventory(); });
+    $('btn-note-close').addEventListener('click', () => { A.uiClick(); closeNote(); });
     G.InvUI.init();
+    G.InvUI.onUse = useItem;
+    G.InvUI.onRead = (n) => showNote(n.title, n.text, 'inventory');
     $('click-to-play').addEventListener('click', () => {
       I.requestLock();
       setTimeout(() => { if (I.locked) hideAll(); }, 250);
@@ -219,20 +446,30 @@
       FX.hint('Mouse lock is blocked here, so <b>hold the left mouse button and drag</b> to look around (or use the arrow keys).', 8);
     };
     I.onKey = (e) => {
+      const c = e.code;
       if (game.state === 'cutscene') {
         skipShow = 3;
-        if (e.code === 'Escape' || e.code === 'KeyP') pause();
+        if (c === 'Escape' || c === 'KeyP') pause();
       } else if (game.state === 'play') {
-        if (e.code === 'KeyP' || (e.code === 'Escape' && !I.locked)) pause();
-        if (e.code === 'KeyE' || e.code === 'KeyF') examine();
-        if (e.code === 'KeyI' || e.code === 'Tab') openInventory();
+        if (c === 'KeyP' || (c === 'Escape' && !I.locked)) pause();
+        if ((c === 'KeyE' || c === 'KeyF') && !e.repeat) examine();
+        if (c === 'KeyI' || c === 'Tab') openInventory();
       } else if (game.state === 'inventory') {
-        if (e.code === 'KeyI' || e.code === 'Tab' || e.code === 'Escape') closeInventory();
-        if (e.code === 'KeyR') G.InvUI.rotate();
-      } else if (game.state === 'paused' && (e.code === 'KeyP')) resume();
-      else if (game.state === 'splash' && (e.code === 'Enter' || e.code === 'Space')) $('splash').click();
+        if (c === 'KeyI' || c === 'Tab' || c === 'Escape') closeInventory();
+        if (c === 'KeyR') G.InvUI.rotate();
+      } else if (game.state === 'reading') {
+        if (c === 'KeyE' || c === 'Escape' || c === 'Space') closeNote();
+      } else if (game.state === 'cctv') {
+        if (c === 'KeyA' || c === 'ArrowLeft') switchCam(-1);
+        if (c === 'KeyD' || c === 'ArrowRight') switchCam(1);
+        if (c === 'KeyE' || c === 'Escape' || c === 'KeyF') exitCctv();
+      } else if (game.state === 'paused' && c === 'KeyP') resume();
+      else if (game.state === 'splash' && (c === 'Enter' || c === 'Space')) $('splash').click();
     };
-    S.onChange((k) => { if (k === '*' || ['quality', 'brightness', 'fov', 'showFps'].includes(k)) applyGraphics(); });
+    S.onChange((k) => {
+      if (k === '*' || ['quality', 'brightness', 'fov', 'showFps'].includes(k)) applyGraphics();
+      if (k === 'kidnapper' && pig) { if (S.get('kidnapper') === 'off') { pig.state = 'off'; pig.ch.root.visible = false; A.stopLoop('chase', 0.5); } else if (pig.state === 'off' && game.flags.leftBath) pig.activate(); }
+    });
   }
   function openSettings(from) {
     backTo = from;
@@ -255,12 +492,50 @@
     camera.lookAt(0.6, 3.7, -212);
   }
 
+  function hud() {
+    const st = $('stamina');
+    const showSt = game.state === 'play' && (player.stamina < 99 || player.hurrying);
+    st.classList.toggle('show', showSt);
+    st.classList.toggle('tired', player.tired);
+    st.querySelector('.fill').style.transform = 'scaleX(' + (player.stamina / 100).toFixed(3) + ')';
+    $('hidden-tag').classList.toggle('show', !!player.hidden && game.state === 'play');
+  }
+
+  function render() {
+    const sc = scenes[activeKey].scene;
+    if (activeKey === 'bath' && house) {
+      // security monitors: refresh one screen per frame while you're in the camera room
+      const room = player.room;
+      if (game.state === 'play' && room && room.id === 'cams') {
+        const i = monitorI++ % monitorRT.length;
+        const cc = house.L.cams[i].cam;
+        _v.copy(cc.position); _v.y -= 2.2;
+        house.cull(_v);
+        pig.ch.root.visible = pigShown();
+        renderer.setRenderTarget(monitorRT[i]);
+        renderer.render(sc, cc);
+        renderer.setRenderTarget(null);
+      }
+      house.cull(lightRef);
+      pig.ch.root.visible = pigShown();
+    }
+    const cam = game.state === 'cctv' ? house.L.cams[cctvIndex].cam : camera;
+    G.Post.render(renderer, sc, cam);
+  }
+
+  // is the pig man somewhere you could see him right now?
+  function pigShown() {
+    if (pig.state === 'dormant' || pig.state === 'off') return false;
+    const r = house.L.roomAt(pig.pos.x, pig.pos.y, pig.pos.z);
+    return !r || house.groups[r.id].visible;
+  }
+
   function loop(now) {
     requestAnimationFrame(loop);
     const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
     last = now;
     tick(dt);
-    renderer.render(scenes[activeKey].scene, camera);
+    render();
     fpsAcc += dt; fpsFrames++;
     if (fpsAcc > 0.5) { $('fps').textContent = Math.round(fpsFrames / fpsAcc) + ' fps'; fpsAcc = 0; fpsFrames = 0; }
   }
@@ -278,25 +553,44 @@
       if (skipHold >= 1.2 && game.state === 'cutscene') { skipHold = 0; skipCutscene(); }
     } else if (game.state === 'play') {
       player.update(dt, I);
+      updatePick(dt);
+      pig.update(dt, player, simTime);
+    } else if (game.state === 'cctv') {
+      pig.update(dt, player, simTime);
+      const d = new Date();
+      $('cctv-time').textContent = d.toTimeString().slice(0, 8);
     } else if (game.state === 'inventory') {
       G.InvUI.tick(dt);
+    } else if (game.state === 'caught') {
+      updateCaught(dt);
     }
     if (running) {
       scenes[activeKey].update(dt, simTime);
+      if (activeKey === 'bath' && house) {
+        lightRef.copy(camera.position); lightRef.y -= 1.5;
+        if (game.state === 'play') lightRef.copy(player.pos);
+        if (game.state === 'cctv') { lightRef.copy(house.L.cams[cctvIndex].cam.position); lightRef.y -= 2.2; }
+        house.L.update(dt, simTime, lightRef);
+        house.hemi.intensity = scenes.bath.mode === 'surgery' ? 0.04 : 0.3;
+        // ticking clocks you can hear
+        const h = Math.max(house.L.hear(house.clockPos).v, house.L.hear(house.lclockPos).v);
+        if (game.state === 'play' || game.state === 'cctv') A.loop('tick', Math.min(0.05, h * 0.08), 0.3);
+      }
       FX.update(dt);
       A.update(dt);
-      FX.applyCamera(camera, dt);
+      if (game.state !== 'cctv') FX.applyCamera(camera, dt);
     }
+    if (game.state === 'play' || game.state === 'cctv') hud();
     I.endFrame();
   }
 
   function precompile() {
     Object.keys(scenes).forEach((k) => {
       const sc = scenes[k].scene;
-      Object.keys(cast).forEach((c) => { sc.add(cast[c].root); cast[c].root.visible = true; });
+      Object.keys(cast).forEach((c) => { if (c !== 'pig') { sc.add(cast[c].root); cast[c].root.visible = true; } });
       try { renderer.compile(sc, camera); } catch (e) { /* compile is only an optimisation */ }
     });
-    Object.keys(cast).forEach((c) => { scenes.forest.scene.add(cast[c].root); cast[c].root.visible = false; });
+    Object.keys(cast).forEach((c) => { if (c !== 'pig') { scenes.forest.scene.add(cast[c].root); cast[c].root.visible = false; } });
   }
 
   function init() {
@@ -311,9 +605,21 @@
     camera = new THREE.PerspectiveCamera(S.get('fov'), window.innerWidth / window.innerHeight, 0.03, 420);
     FX.init();
     I.init(canvas);
+    G.Post.init(renderer);
     scenes = { street: G.Street.build(), forest: G.Forest.build(), vanInt: G.VanInterior.build(), bath: G.Bathroom.build() };
     cast = G.Chars.buildCast();
     player = G.Player.create(cast, scenes.bath, camera);
+    house = G.House.build(scenes.bath);
+    player.level = house.L;
+    pig = G.Pigman.create(scenes.bath.scene, house.L, cast);
+    pig.caughtCb = onCaught;
+    for (let i = 0; i < house.desk.screens.length; i++) {
+      const rt = new THREE.WebGLRenderTarget(192, 144);
+      monitorRT.push(rt);
+      house.desk.screens[i].material.map = rt.texture;
+      house.desk.screens[i].material.needsUpdate = true;
+    }
+    game.flags = { fusesFound: 0, caught: 0 };
     ctx = {
       camera, scenes, cast, player,
       pov: { yaw: 0, pitch: 0 }, camLook: new THREE.Vector3(), lastStep: 0,
@@ -346,14 +652,16 @@
         director.start(i, t || 0);
         return 'ok';
       },
-      skip() { A.init(); hideAll(); game.state = 'cutscene'; skipCutscene(); hideAll(); },
-      // simulate forward without drawing (tests run slower than real time)
+      skip() { A.init(); hideAll(); resetWorld(); game.state = 'cutscene'; skipCutscene(); hideAll(); },
       advance(sec) { const n = Math.round(sec * 30); for (let i = 0; i < n; i++) tick(1 / 30); return director.time().toFixed(2); },
       time: () => director.time(),
-      // freeze the game and look from an outside camera (for checking poses)
       view(p, t) { game.state = 'paused'; camera.position.set(p[0], p[1], p[2]); camera.up.set(0, 1, 0); camera.lookAt(t[0], t[1], t[2]); FX.set('blur', 0); FX.set('eyes', 1); FX.set('fade', 0); FX.set('dark', 0); FX.set('letterbox', 0); FX.update(0); },
       shots: () => director.shots.map((s) => s.name + ' ' + s.globalStart.toFixed(1)).join(', '),
-      ctx, game, player,
+      tp(x, y, z, yaw, pitch) { I.take(); player.pos.set(x, y, z); player.smPos.copy(player.pos); if (yaw != null) player.yaw = yaw; if (pitch != null) player.pitch = pitch; },
+      give(id, n) { for (let i = 0; i < (n || 1); i++) G.Inventory.add(id); },
+      use: () => examine(),
+      cctv: (i) => { enterCctv(); switchCam(i || 0); },
+      ctx, game, player, get house() { return house; }, get pig() { return pig; },
       info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, programs: renderer.info.programs.length }),
     };
   }

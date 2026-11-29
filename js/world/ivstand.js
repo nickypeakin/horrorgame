@@ -118,21 +118,21 @@
       const iv = {
         group: g, tilt, bagPivot, bag, fluid, label, grip, gripPoint, dripEnd, tube, drop, casters,
         vel: new V3(), acc: new V3(), sw: { x: 0, z: 0, vx: 0, vz: 0 }, rollT: 0, speed: 0,
-        place(x, z) {
-          g.position.set(x, 0, z);
+        place(x, z, y) {
+          g.position.set(x, y || 0, z);
           iv.vel.set(0, 0, 0); iv.acc.set(0, 0, 0);
           iv.sw.x = iv.sw.z = iv.sw.vx = iv.sw.vz = 0;
           tilt.rotation.set(0, 0, 0);
         },
         // Move the stand to x,z this frame and update wobble/sway physics
-        drive(x, z, dt, sound) {
+        drive(x, z, dt, sound, y) {
           dt = Math.max(dt, 1e-4);
           const vx = (x - g.position.x) / dt, vz = (z - g.position.z) / dt;
           const svx = U.damp(iv.vel.x, vx, 14, dt), svz = U.damp(iv.vel.z, vz, 14, dt);
           iv.acc.x = U.damp(iv.acc.x, (svx - iv.vel.x) / dt, 10, dt);
           iv.acc.z = U.damp(iv.acc.z, (svz - iv.vel.z) / dt, 10, dt);
           iv.vel.set(svx, 0, svz);
-          g.position.set(x, 0, z);
+          g.position.set(x, y == null ? g.position.y : U.damp(g.position.y, y, 16, dt), z);
           iv.speed = Math.hypot(svx, svz);
           tilt.rotation.x = U.damp(tilt.rotation.x, U.clamp(-iv.acc.z * 0.01, -0.07, 0.07), 8, dt);
           tilt.rotation.z = U.damp(tilt.rotation.z, U.clamp(iv.acc.x * 0.01, -0.07, 0.07), 8, dt);

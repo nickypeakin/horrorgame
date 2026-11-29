@@ -233,6 +233,29 @@
       n.f.connect(g);
       return { stop() { n.src.stop(); } };
     },
+    chase(g) {
+      // pounding low pulse + scraping strings while he hunts you
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 600; lp.Q.value = 2;
+      const o1 = ctx.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 46;
+      const o2 = ctx.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = 69.3;
+      const am = ctx.createGain(); am.gain.value = 0.5;
+      const lfo = ctx.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 2.3;
+      const lg = ctx.createGain(); lg.gain.value = 0.45; lfo.connect(lg); lg.connect(am.gain);
+      o1.connect(lp); o2.connect(lp); lp.connect(am); am.connect(g);
+      const s = ctx.createOscillator(); s.type = 'sawtooth'; s.frequency.value = 622;
+      const sf = ctx.createBiquadFilter(); sf.type = 'bandpass'; sf.frequency.value = 1300; sf.Q.value = 4;
+      const sg = ctx.createGain(); sg.gain.value = 0.05; const vib = ctx.createOscillator(); vib.frequency.value = 6;
+      const vg = ctx.createGain(); vg.gain.value = 14; vib.connect(vg); vg.connect(s.frequency);
+      s.connect(sf); sf.connect(sg); sg.connect(g);
+      [o1, o2, lfo, s, vib].forEach((o) => o.start());
+      return { stop() { [o1, o2, lfo, s, vib].forEach((o) => o.stop()); } };
+    },
+    tick(g) {
+      const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = 1;
+      const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 2500;
+      o.connect(f); f.connect(g); o.start();
+      return { stop() { o.stop(); } };
+    },
     tinnitus(g) {
       const o = ctx.createOscillator(); o.frequency.value = 5200;
       o.connect(g); o.start();

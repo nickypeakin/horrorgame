@@ -20,9 +20,14 @@
     { key: 'quality', label: 'Quality', type: 'choice', options: [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], def: 'medium',
       note: 'Low runs best on school Chromebooks. High adds shadows.' },
     { key: 'brightness', label: 'Brightness', type: 'range', min: 0.5, max: 1.8, step: 0.05, def: 1, fmt: pct },
+    { key: 'lensEffects', label: 'Lens Effects', type: 'toggle', def: true, note: 'Colour fringing and an old-film colour grade. Turn off if the game feels slow.' },
     { key: 'filmGrain', label: 'Film Grain', type: 'toggle', def: true },
     { key: 'vignette', label: 'Vignette', type: 'toggle', def: true },
     { key: 'showFps', label: 'Show FPS', type: 'toggle', def: false },
+
+    { section: 'Gameplay' },
+    { key: 'kidnapper', label: 'Pig Mask Kidnapper', type: 'choice', options: [['normal', 'Normal'], ['easy', 'Easy'], ['off', 'Off']], def: 'normal',
+      note: 'Off lets you explore the house without being hunted.' },
 
     { section: 'Audio' },
     { key: 'masterVolume', label: 'Master Volume', type: 'range', min: 0, max: 1, step: 0.05, def: 0.8, fmt: pct },

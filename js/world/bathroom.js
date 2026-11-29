@@ -184,7 +184,8 @@
       K.boxMM(scene, 0.12, 0, Z1 - 0.06, 0.2, 2.13, Z1, trimDark);
       K.boxMM(scene, 1.0, 0, Z1 - 0.06, 1.08, 2.13, Z1, trimDark);
       K.boxMM(scene, 0.12, 2.05, Z1 - 0.06, 1.08, 2.13, Z1, trimDark);
-      K.plane(scene, 0.8, 2.05, K.basic(0x020202), 0.6, 1.02, Z1 + 0.15).rotation.y = Math.PI;
+      const doorBlack = K.plane(scene, 0.8, 2.05, K.basic(0x020202), 0.6, 1.02, Z1 + 0.15);
+      doorBlack.rotation.y = Math.PI;
       const underDoor = K.plane(scene, 0.78, 0.012, K.basic(0x9a6a3a), 0.6, 0.006, Z1 - 0.005);
       underDoor.rotation.y = Math.PI;
       const underGlow = K.glow(scene, 0xa06a30, 0.5, 0.6, 0.02, Z1 - 0.05, 0.25);
@@ -338,7 +339,8 @@
       const B = {
         scene, iv, colliders, interactables,
         bounds: { x0: X0, x1: X1, z0: Z0, z1: Z1 },
-        props: { tray, trayItems, cooler, coolerLid, monitor, cart, lampStand, scalpel, doorPivot, surgery, tubCenter },
+        props: { tray, trayItems, cooler, coolerLid, monitor, cart, lampStand, scalpel, doorPivot, surgery, tubCenter, doorBlack, underDoor, underGlow },
+        doorMeshes: [door, knob],
         lights: { bulb, work, moon, hemi }, pickups,
         take(it) { it.taken = true; it.group.visible = false; },
         resetPickups() { pickups.forEach((p) => { p.taken = false; p.group.visible = true; }); },
@@ -350,6 +352,7 @@
           // lights stay in the scene (stable shader count); only their power changes
           B.workPower = s ? 1 : 0;
           B.bulbPower = s ? 0 : 1;
+          work.visible = s;
           trayItems.visible = s;
         },
         drawMonitor(dt) {

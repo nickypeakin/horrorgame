@@ -142,6 +142,27 @@
       const fill = new THREE.PointLight(0xffd9b0, 0.55, 1.4, 1.5);
       fill.position.set(0, 0.12, -0.45);
       h.add(fill);
+    } else if (type === 'pig') {
+      // rubber pig mask: pink, dirty, with a snout, floppy ears and tiny black eyes
+      const pink = K.lam(0xd4958a, { map: T.cloth('#e8c0b8', 33) });
+      const dark = K.lam(0xa86a62);
+      skull(pink, true);
+      const cheeks = blob(h, 0.1, 1.05, 0.7, 0.9, pink, 0, 0.065, -0.03, 14);
+      cheeks.scale.set(1.05, 0.72, 0.95);
+      const snout = K.cyl(h, 0.042, 0.048, 0.06, pink, 0, 0.07, -0.118, 16); snout.rotation.x = Math.PI / 2;
+      const nose = K.cyl(h, 0.04, 0.04, 0.006, dark, 0, 0.07, -0.149, 16); nose.rotation.x = Math.PI / 2;
+      [-1, 1].forEach((sx) => {
+        blob(h, 0.009, 0.8, 1.3, 0.5, K.basic(0x1a0a08), sx * 0.014, 0.07, -0.151, 6);
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.085, 8), pink);
+        ear.position.set(sx * 0.075, 0.2, -0.0); ear.rotation.set(-0.5, 0, -sx * 0.7); ear.scale.z = 0.4; h.add(ear);
+        const inner = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.06, 8), dark);
+        inner.position.set(sx * 0.074, 0.198, -0.012); inner.rotation.set(-0.5, 0, -sx * 0.7); inner.scale.z = 0.3; h.add(inner);
+        blob(h, 0.011, 1, 0.8, 0.6, K.basic(0x050302), sx * 0.04, 0.12, -0.096, 8);
+        K.sphere(h, 0.0025, K.basic(0xffffff), sx * 0.04 + 0.004, 0.124, -0.104, 4, 3);
+      });
+      const mouth = blob(h, 0.03, 1.4, 0.18, 0.5, K.basic(0x2a0806), 0, 0.03, -0.103, 8);
+      mouth.rotation.x = 0.2;
+      blob(h, 0.03, 1, 0.6, 0.3, K.lam(0x5a1410), 0.03, 0.03, -0.1, 6); // old stain
     } else if (type === 'bag') {
       const geo = new THREE.SphereGeometry(0.128, 16, 12);
       const p = geo.attributes.position, R = U.rng(5);
@@ -408,7 +429,14 @@
     gauze.visible = false; P.gauze = gauze;
 
     cast.k1 = C.create({ name: 'k1', skin: 0xb48366, shirt: 0x17181b, shirtMap: T.cloth('#3a3b40', 6), pants: 0x24251f, shoes: 0x111111, glove: 0x0e0e0e, heads: ['balaclava'], hood: true });
-    cast.k2 = C.create({ name: 'k2', skin: 0xa77b5e, shirt: 0x2c2a26, shirtMap: T.cloth('#55524b', 7), pants: 0x1c1f26, shoes: 0x161310, glove: 0x161616, heads: ['mask'] });
+    cast.k2 = C.create({ name: 'k2', skin: 0xa77b5e, shirt: 0x2c2a26, shirtMap: T.cloth('#55524b', 7), pants: 0x1c1f26, shoes: 0x161310, glove: 0x161616, heads: ['pig'] });
+    // the same man, hunting you inside the house (bigger, butcher's apron, cleaver)
+    cast.pig = C.create({ name: 'pigman', skin: 0xa77b5e, shirt: 0x2c2a26, shirtMap: T.cloth('#55524b', 7), pants: 0x1c1f26, shoes: 0x161310, glove: 0x161616, heads: ['pig'], apron: true, scale: 1.12 });
+    const PG = cast.pig.parts;
+    const cleaver = new THREE.Group(); cleaver.position.set(0, -0.09, -0.02); cleaver.rotation.x = -1.4; PG.hdR.add(cleaver);
+    K.cyl(cleaver, 0.012, 0.012, 0.11, K.lam(0x2a1a10), 0, 0.02, 0, 6);
+    K.box(cleaver, 0.006, 0.16, 0.09, K.phong(0x8a9094, { shininess: 80 }), 0, -0.1, -0.03);
+    PG.cleaver = cleaver;
     cast.doctor = C.create({ name: 'doctor', skin: 0xc7ae98, shirt: 0x3d3832, shirtMap: T.cloth('#5a554d', 8), pants: 0x2a2722, shoes: 0x1a1410, glove: 0xd6dccf, heads: ['doctor'], apron: true, scale: 1.07 });
     // the Doctor's tools, held in his right hand during the surgery
     const D = cast.doctor.parts;

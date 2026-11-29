@@ -86,7 +86,7 @@
     const inv = scene.matrixWorld.clone().invert(), rel = new THREE.Matrix4();
     const groups = new Map();
     scene.traverse((o) => {
-      if (!o.isMesh || o.isInstancedMesh) return;
+      if (!o.isMesh || o.isInstancedMesh || o.userData.keep || !o.visible) return;
       for (let p = o; p && p !== scene; p = p.parent) if (p.userData.dynamic) return;
       const m = o.material, g = o.geometry;
       if (Array.isArray(m) || m.transparent || m.blending !== THREE.NormalBlending) return;

@@ -9,7 +9,7 @@ A first-person horror game in the style of the old survival-horror classics, mad
 1. **Title screen** with a click-to-begin splash (browsers only allow sound after a click), then New Game, Settings, Controls and Fullscreen.
 2. **The opening cutscene**, about 2 minutes long. Hold <kbd>Space</kbd> to skip it.
    - **11:47 PM, Maple Street.** You're walking home. A white van with its lights off creeps up behind you, then the headlights snap on.
-   - Two masked men jump out, grab you and pull a burlap **bag over your head**. You see and hear everything through the bag.
+   - Two masked men (one in a balaclava, one in a **pig mask**) jump out, grab you and pull a burlap **bag over your head**. You see and hear everything through the bag.
    - **The ride.** Muffled voices in the back of the van, then a drive down a forest road (the title appears here), then a rough dirt track.
    - **The abandoned house in the woods.** They drag you up the porch. The door creaks open on its own.
    - **The bathtub.** The bag gets ripped off and a work lamp blinds you. *The Doctor* sedates you with a syringe.
@@ -19,10 +19,26 @@ A first-person horror game in the style of the old survival-horror classics, mad
 3. **Playable bathroom.** You're locked in.
    - The **IV stand rolls with you** on its squeaky wheels, held in your left hand. It doesn't take up an inventory slot. Its bag sways when you move.
    - **Full body.** Look down to see your chest with the locked port, the tube, your arm on the pole and your legs. Your legs walk when you move.
-   - **Examine things** with <kbd>E</kbd>: the door, the window, the mirror, the sink, the toilet, the tub, the tray, the IV bag and the port in your own chest. Examining the locked door updates the objective to *"Find something to pick the lock"*, which sets up the next part.
-   - **Inventory** (<kbd>I</kbd> or <kbd>Tab</kbd>): a 6 x 4 grid where bigger things take more squares. Drag items to move them and press <kbd>R</kbd> (or right-click) to turn them sideways. It also shows your condition and the IV stand in your left hand, which takes no space.
-   - **Pickups:** a **Bent Fork** (1 x 2) near the toilet and a strip of **Scrap Metal** (2 x 1) by the radiator. They glint so you can spot them. Crafting them into a lock pick is the next step.
-4. **Characters** are built from smooth, rounded shapes: curved bodies, tapered arms and legs, hands, shoes, noses and ears.
+   - **Examine things** with <kbd>E</kbd>: the window, the mirror, the sink, the toilet, the tub, the tray, the IV bag and the port in your own chest.
+   - Find the **Bent Fork** and **Scrap Metal**, **Combine** them in the inventory into a **lockpick**, then **hold E** on the door to pick the lock.
+4. **The house** (Granny's house, three floors, 19 rooms). Opening the bathroom door wakes up the kidnapper.
+
+   | Floor | Rooms |
+   |---|---|
+   | Upstairs | Bathroom, Upstairs Hall, Granny's Bedroom, Nursery, Camera Room (locked), Landing, Study |
+   | Ground | Foyer (the front door is chained shut), Living Room, Dining Room, Kitchen, Back Hall, Laundry, Sewing Room |
+   | Basement (locked, needs the Basement Key) | Corridor, Morgue, Control Room (locked), Boiler Room, Holding Cells |
+
+   - **Open things:** doors, drawers, cupboards, the fridge, the toy chest, glass cabinets and the morgue's body drawers. Some are locked and need a lockpick (each one snaps after one use) or a key.
+   - **Collect things:** Mineral Water (drink it to get your breath back), Lockpicks, 4 Fuses, the Basement Key, a Bandage, plus collectibles: a one-eyed Teddy Bear (takes 2 x 2 squares!), a Pocket Watch and a Cassette Tape. Items glint so you can spot them.
+   - **Notes** tell the story (Granny's diary, the donor list, the Doctor's notes, an autopsy log and a warning about the pig man). Reread them from the inventory.
+   - **Dead bodies:** Granny in her bed, a man slumped in the armchair by the fireplace, one laid out on the dining table like dinner, one facing the corner in the sewing room, covered bodies and drawers in the morgue, and one curled up in a cage.
+   - **Camera Room:** six monitors show live feeds. Press E at the desk to watch any of 8 cameras full screen (A/D to switch) and see where the pig man is.
+   - **Fuse box** in the Control Room: collect all 4 fuses and put them in. What the power unlocks is still to be decided.
+   - **The kidnapper in the pig mask** walks the house. He hears hurrying, slamming doors and the squeaky IV wheels, chases you if he sees you, and opens doors as he goes. Break line of sight or **hide in the wardrobe** in Granny's room. If he catches you, he drags you back to the bathroom. You keep your items.
+   - **Stamina:** hurrying (Shift) tires you out. Crouching is slow but quiet.
+5. **Characters** are built from smooth, rounded shapes: curved bodies, tapered arms and legs, hands, shoes, noses and ears.
+6. **Old-film look:** colour fringing toward the edges of the screen and a faded colour grade (Settings > Graphics > Lens Effects).
 
 ## Settings
 
@@ -30,7 +46,8 @@ A first-person horror game in the style of the old survival-horror classics, mad
 |---|---|
 | Camera | Head bob (on/off + strength), Camera shake (on/off + strength), Breathing sway, Field of view |
 | Controls | Mouse sensitivity, Invert look up/down |
-| Graphics | Quality (Low / Medium / High), Brightness, Film grain, Vignette, Show FPS |
+| Graphics | Quality (Low / Medium / High), Brightness, Lens effects, Film grain, Vignette, Show FPS |
+| Gameplay | Pig Mask Kidnapper: Normal / Easy / Off (Off lets you explore safely) |
 | Audio | Master, Music, Sound effects volume |
 | Accessibility | Subtitles, Subtitle size, Reduce flashing lights |
 
@@ -42,7 +59,8 @@ Settings are saved in the browser. Head bob and camera shake also apply during t
 |---|---|
 | <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | Walk |
 | Mouse (or arrow keys) | Look |
-| <kbd>E</kbd> / <kbd>F</kbd> | Examine / pick up |
+| <kbd>E</kbd> / <kbd>F</kbd> | Use, open, pick up, read, hide |
+| <kbd>E</kbd> (hold) | Pick a lock (needs a lockpick) |
 | <kbd>I</kbd> / <kbd>Tab</kbd> | Inventory (<kbd>R</kbd> turns an item) |
 | <kbd>C</kbd> (hold) | Crouch |
 | <kbd>Shift</kbd> (hold) | Hurry |
@@ -65,7 +83,12 @@ css/style.css         the look of every menu and screen effect
 js/lib/three.min.js   three.js r149 (3D engine), included so it works offline
 js/core/              util, settings menu, Web Audio sound, canvas textures, screen FX, input
 js/world/             the sets: street, forest + house, van interior, bathroom, the van,
-                      the IV stand + tube, the characters (you, two kidnappers, the Doctor)
+                      the IV stand + tube, the characters (you, two kidnappers, the Doctor, the pig man)
+js/world/house.js     the whole house: room layout, doors, stairs, furniture, items, notes, bodies, cameras
+js/world/level.js     doors/drawers/pickups, floors and stairs, collisions, room lights, the path map
+js/world/furniture.js beds, dressers, wardrobes, fireplace, kitchen, morgue drawers, fuse box, cages...
+js/ai/pigman.js       the pig-mask kidnapper: patrol, hearing, sight, chase, catching you
+js/core/post.js       the lens / colour-grade screen effect
 js/player/player.js   first-person controller, visible body, IV-stand following, examine
 js/player/inventory.js  grid inventory: item sizes, drag and drop, rotating, the inventory screen
 js/cutscene/          director.js (timeline engine) and intro.js (the whole opening cutscene)
@@ -78,6 +101,7 @@ While testing, the browser console has shortcuts: `Game.debug.jump('D2')` jumps 
 
 ## Ideas for the next parts
 
-- **Scrap + fork → lock pick** crafting in the inventory, then a lock-picking mini-game on the bathroom door.
-- The rest of the house: hallway, the Doctor's room (the lit upstairs window), the basement.
+- What the 4 fuses power (your call).
+- A way to cut the chains on the front door.
 - The special item that finally unlocks the port in your chest.
+- More hiding spots (under beds), and the Doctor coming home.

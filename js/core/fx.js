@@ -14,7 +14,7 @@
 
   const SPEAKERS = {
     k1: { name: 'Masked Man', cls: 'sp-k1' },
-    k2: { name: 'White Mask', cls: 'sp-k2' },
+    k2: { name: 'Pig Mask', cls: 'sp-k2' },
     doctor: { name: 'The Doctor', cls: 'sp-doc' },
     you: { name: 'You', cls: 'sp-you' },
   };

@@ -3,7 +3,7 @@
 // The IV stand is not in here: it's chained to you and lives in your left hand.
 (function (G) {
   const U = G.U;
-  const COLS = 6, ROWS = 4;
+  const COLS = 8, ROWS = 5;
 
   // ---- item art (drawn once on canvases) ----
   function art(w, h, draw) {
@@ -51,6 +51,92 @@
       }),
     },
   };
+  function glass(x, x0, x1) {
+    const g = x.createLinearGradient(x0, 0, x1, 0);
+    g.addColorStop(0, 'rgba(120,170,200,0.55)'); g.addColorStop(0.4, 'rgba(220,240,250,0.85)'); g.addColorStop(1, 'rgba(90,140,170,0.55)');
+    return g;
+  }
+  Object.assign(DEFS, {
+    water: {
+      name: 'Mineral Water', w: 1, h: 2, use: 'Drink', desc: 'A sealed bottle of mineral water. Drinking it gets your breath back so you can hurry for longer.',
+      art: () => art(1, 2, (x, W, H) => {
+        x.fillStyle = glass(x, W * 0.3, W * 0.7);
+        x.beginPath(); x.moveTo(W * 0.42, H * 0.1); x.lineTo(W * 0.58, H * 0.1); x.lineTo(W * 0.6, H * 0.2); x.quadraticCurveTo(W * 0.72, H * 0.26, W * 0.72, H * 0.34);
+        x.lineTo(W * 0.72, H * 0.9); x.quadraticCurveTo(W * 0.72, H * 0.94, W * 0.66, H * 0.94); x.lineTo(W * 0.34, H * 0.94); x.quadraticCurveTo(W * 0.28, H * 0.94, W * 0.28, H * 0.9);
+        x.lineTo(W * 0.28, H * 0.34); x.quadraticCurveTo(W * 0.28, H * 0.26, W * 0.4, H * 0.2); x.closePath(); x.fill();
+        x.fillStyle = '#2a6ad0'; x.fillRect(W * 0.41, H * 0.06, W * 0.18, H * 0.05);
+        x.fillStyle = '#e8f0f4'; x.fillRect(W * 0.28, H * 0.48, W * 0.44, H * 0.16);
+        x.fillStyle = '#2a6ad0'; x.font = 'bold ' + Math.round(W * 0.12) + 'px Arial'; x.textAlign = 'center'; x.fillText('SPRING', W / 2, H * 0.58);
+      }),
+    },
+    lockpick: {
+      name: 'Lockpick', w: 1, h: 1, desc: 'A thin bent pick and a tension wrench. Good for one lock before it snaps.',
+      art: () => art(1, 1, (x, W, H) => {
+        x.strokeStyle = '#c8ced4'; x.lineWidth = 5; x.lineCap = 'round';
+        x.beginPath(); x.moveTo(W * 0.2, H * 0.75); x.lineTo(W * 0.75, H * 0.22); x.lineTo(W * 0.8, H * 0.3); x.stroke();
+        x.beginPath(); x.moveTo(W * 0.25, H * 0.85); x.lineTo(W * 0.7, H * 0.5); x.lineTo(W * 0.66, H * 0.42); x.stroke();
+        x.fillStyle = '#4a3220'; x.fillRect(W * 0.12, H * 0.7, W * 0.16, H * 0.12);
+      }),
+    },
+    fuse: {
+      name: 'Fuse', w: 1, h: 1, desc: 'A heavy old ceramic fuse. The fuse box in the basement needs four of these.',
+      art: () => art(1, 1, (x, W, H) => {
+        x.fillStyle = '#d8d0b8'; x.fillRect(W * 0.28, H * 0.3, W * 0.44, H * 0.4);
+        x.fillStyle = '#c8a050'; x.fillRect(W * 0.16, H * 0.33, W * 0.12, H * 0.34); x.fillRect(W * 0.72, H * 0.33, W * 0.12, H * 0.34);
+        x.fillStyle = '#8a1010'; x.fillRect(W * 0.4, H * 0.45, W * 0.2, H * 0.1);
+        x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(W * 0.28, H * 0.62, W * 0.44, H * 0.08);
+      }),
+    },
+    key: {
+      name: 'Basement Key', w: 1, h: 1, desc: 'A brass key with a red tag. Someone wrote "CELLAR" on it in shaky handwriting.',
+      art: () => art(1, 1, (x, W, H) => {
+        x.strokeStyle = '#c89a40'; x.lineWidth = 7;
+        x.beginPath(); x.arc(W * 0.3, H * 0.5, W * 0.13, 0, 6.3); x.stroke();
+        x.fillStyle = '#c89a40'; x.fillRect(W * 0.42, H * 0.47, W * 0.42, H * 0.07);
+        x.fillRect(W * 0.7, H * 0.52, W * 0.06, H * 0.13); x.fillRect(W * 0.6, H * 0.52, W * 0.05, H * 0.1);
+        x.fillStyle = '#b02020'; x.fillRect(W * 0.12, H * 0.66, W * 0.2, H * 0.14);
+      }),
+    },
+    teddy: {
+      name: 'Teddy Bear', w: 2, h: 2, desc: 'A child’s teddy bear with one eye missing. Its fur is stiff with something dark. It takes up a lot of room.',
+      art: () => art(2, 2, (x, W, H) => {
+        const fur = '#8a5e3a';
+        const c = (cx, cy, r, col) => { x.fillStyle = col || fur; x.beginPath(); x.arc(W * cx, H * cy, W * r, 0, 6.3); x.fill(); };
+        c(0.33, 0.22, 0.08); c(0.67, 0.22, 0.08); c(0.5, 0.33, 0.17); c(0.5, 0.66, 0.22);
+        c(0.27, 0.6, 0.08); c(0.73, 0.6, 0.08); c(0.36, 0.88, 0.09); c(0.64, 0.88, 0.09);
+        c(0.5, 0.39, 0.07, '#c8a888'); c(0.43, 0.29, 0.022, '#111'); c(0.57, 0.29, 0.02, '#5a3a20');
+        x.fillStyle = 'rgba(70,20,14,0.5)'; x.beginPath(); x.ellipse(W * 0.58, H * 0.7, W * 0.1, H * 0.06, 0.4, 0, 6.3); x.fill();
+      }),
+    },
+    watch: {
+      name: 'Pocket Watch', w: 1, h: 1, desc: 'A gold pocket watch, stopped at 3:12. The inside of the lid says "To Mother, love Herbert."',
+      art: () => art(1, 1, (x, W, H) => {
+        x.fillStyle = '#c8a040'; x.beginPath(); x.arc(W * 0.5, H * 0.55, W * 0.3, 0, 6.3); x.fill();
+        x.fillStyle = '#efe6cc'; x.beginPath(); x.arc(W * 0.5, H * 0.55, W * 0.24, 0, 6.3); x.fill();
+        x.strokeStyle = '#222'; x.lineWidth = 3; x.beginPath(); x.moveTo(W * 0.5, H * 0.55); x.lineTo(W * 0.62, H * 0.62); x.moveTo(W * 0.5, H * 0.55); x.lineTo(W * 0.5, H * 0.4); x.stroke();
+        x.strokeStyle = '#c8a040'; x.lineWidth = 4; x.beginPath(); x.arc(W * 0.5, H * 0.18, W * 0.07, 0, 6.3); x.stroke();
+      }),
+    },
+    cassette: {
+      name: 'Cassette Tape', w: 2, h: 1, desc: 'A tape labelled "DONOR #016 — DO NOT ERASE". There’s nothing here to play it on.',
+      art: () => art(2, 1, (x, W, H) => {
+        x.fillStyle = '#1c1c1c'; x.fillRect(W * 0.1, H * 0.2, W * 0.8, H * 0.6);
+        x.fillStyle = '#d8d0b8'; x.fillRect(W * 0.18, H * 0.27, W * 0.64, H * 0.2);
+        x.fillStyle = '#8a1010'; x.font = 'bold ' + Math.round(H * 0.12) + 'px Arial'; x.textAlign = 'center'; x.fillText('DONOR #016', W / 2, H * 0.41);
+        x.fillStyle = '#5a5a5a'; [0.35, 0.65].forEach((p) => { x.beginPath(); x.arc(W * p, H * 0.6, H * 0.09, 0, 6.3); x.fill(); });
+      }),
+    },
+    bandage: {
+      name: 'Bandage', w: 1, h: 1, use: 'Use', desc: 'A clean roll of bandage. You could re-wrap the stitches on your side.',
+      art: () => art(1, 1, (x, W, H) => {
+        x.fillStyle = '#e8e4d8'; x.fillRect(W * 0.25, H * 0.3, W * 0.5, H * 0.4);
+        x.fillStyle = '#c8c4b8'; x.beginPath(); x.ellipse(W * 0.25, H * 0.5, W * 0.08, H * 0.2, 0, 0, 6.3); x.fill();
+        x.fillStyle = '#aaa59a'; x.beginPath(); x.ellipse(W * 0.25, H * 0.5, W * 0.03, H * 0.08, 0, 0, 6.3); x.fill();
+      }),
+    },
+  });
+  DEFS.fork.combine = 'scrap'; DEFS.scrap.combine = 'fork';
+  const RECIPES = [['fork', 'scrap', 'lockpick', 'You bend the fork’s tines and file the scrap into a tension wrench. A lockpick!']];
   const IV_ART = art(1, 1, (x, W, H) => {
     x.fillStyle = metal(x, W * 0.47, 0, W * 0.53, 0);
     x.fillRect(W * 0.48, H * 0.08, W * 0.04, H * 0.8);
@@ -91,6 +177,16 @@
       return null;
     },
     has(id) { return Inv.items.some((i) => i.id === id); },
+    count(id) { return Inv.items.filter((i) => i.id === id).length; },
+    remove(it) { Inv.items = Inv.items.filter((i) => i !== it); },
+    removeOne(id) { const it = Inv.items.find((i) => i.id === id); if (it) Inv.remove(it); return !!it; },
+    combine(a, b) {
+      const r = RECIPES.find((rc) => (rc[0] === a.id && rc[1] === b.id) || (rc[0] === b.id && rc[1] === a.id));
+      if (!r) return null;
+      Inv.remove(a); Inv.remove(b);
+      Inv.add(r[2]);
+      return r[3];
+    },
   };
 
   // ---- screen ----
@@ -145,16 +241,51 @@
       tag.className = 'inv-tag';
       tag.textContent = it.name;
       el.appendChild(tag);
-      el.addEventListener('pointerdown', (e) => startDrag(e, it, el));
+      el.addEventListener('pointerdown', (e) => {
+        if (UI.combining && UI.combining !== it) { e.preventDefault(); finishCombine(it); return; }
+        startDrag(e, it, el);
+      });
       el.addEventListener('focus', () => select(it));
       grid.appendChild(el);
       it.el = el;
     });
     const sel = UI.selected;
+    const acts = $('inv-actions');
+    acts.innerHTML = '';
+    if (UI.combining) {
+      acts.innerHTML = '<p class="inv-hint">Click another item to combine it with the ' + UI.combining.name + '.</p>';
+      const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'ghost'; cancel.textContent = 'Cancel';
+      cancel.addEventListener('click', () => { UI.combining = null; UI.render(); });
+      acts.appendChild(cancel);
+    } else if (sel) {
+      const def = DEFS[sel.id];
+      if (def.use) addBtn(acts, def.use, () => { if (UI.onUse && UI.onUse(sel)) { UI.selected = null; UI.render(); } });
+      if (def.combine) addBtn(acts, 'Combine', () => { UI.combining = sel; UI.render(); });
+    }
     $('inv-name').textContent = sel ? sel.name : (Inv.items.length ? 'Pick an item' : 'Empty pockets');
     $('inv-desc').textContent = sel ? sel.desc : (Inv.items.length ? 'Click an item to look at it. Drag it to move it.' : 'They took everything you had. Look around for anything useful.');
     $('inv-count').textContent = usedCells() + ' / ' + (COLS * ROWS) + ' spaces used';
+    const nl = $('inv-notes');
+    nl.innerHTML = '';
+    (UI.notes || []).forEach((n) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = n.title;
+      b.addEventListener('click', () => { G.Audio.uiClick(); if (UI.onRead) UI.onRead(n); });
+      nl.appendChild(b);
+    });
+    if (!nl.children.length) nl.innerHTML = '<span class="none">None yet</span>';
   };
+  function addBtn(parent, text, fn) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ghost strong'; b.textContent = text;
+    b.addEventListener('click', () => { G.Audio.uiClick(); fn(); });
+    parent.appendChild(b);
+  }
+  function finishCombine(other) {
+    const a = UI.combining;
+    UI.combining = null;
+    const msg = Inv.combine(a, other);
+    if (msg) { G.Audio.clank(0.12); G.FX.message(msg, 4); UI.selected = Inv.items[Inv.items.length - 1]; } else G.FX.message('Those don’t go together.', 2.5);
+    UI.render();
+  }
   function usedCells() { return Inv.items.reduce((n, i) => n + i.w * i.h, 0); }
 
   function select(it) {
@@ -246,6 +377,7 @@
   UI.hide = function () {
     UI.open = false;
     UI.drag = null;
+    UI.combining = null;
   };
 
   // Condition monitor: you are not fine.

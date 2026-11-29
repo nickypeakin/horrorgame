@@ -33,6 +33,13 @@
     <div id="objective"><span class="label">Objective</span><span class="text"></span></div>
     <div id="hint"></div>
     <div id="message"></div>
+    <div id="stamina"><div class="fill"></div></div>
+    <div id="pick"><span>Picking the lock&hellip; keep holding <kbd>E</kbd></span><div class="bar"><div class="fill"></div></div></div>
+    <div id="hidden-tag">Hidden</div>
+  </div>
+  <div id="cctv" class="layer">
+    <div class="cctv-top"><span class="rec">&#9679; REC</span><span id="cctv-name"></span><span id="cctv-time"></span></div>
+    <div class="cctv-bottom"><kbd>A</kbd> <kbd>D</kbd> switch camera &nbsp; <kbd>E</kbd> stop watching</div>
   </div>
   <div id="fps" hidden></div>
   <div id="skip"><span>Hold <kbd>Space</kbd> to skip</span><div class="skip-bar"><div class="skip-fill"></div></div></div>
@@ -103,8 +110,9 @@
         <dt><kbd>&larr;</kbd><kbd>&uarr;</kbd><kbd>&rarr;</kbd><kbd>&darr;</kbd></dt><dd>Look with the keyboard (good for trackpads)</dd>
         <dt><kbd>E</kbd> or <kbd>F</kbd></dt><dd>Examine or pick up what you are looking at</dd>
         <dt><kbd>I</kbd> or <kbd>Tab</kbd></dt><dd>Open your inventory (bigger things take more space)</dd>
-        <dt><kbd>C</kbd></dt><dd>Crouch (hold)</dd>
-        <dt><kbd>Shift</kbd></dt><dd>Hurry (hold)</dd>
+        <dt><kbd>E</kbd> (hold)</dt><dd>Pick a lock (needs a lockpick)</dd>
+        <dt><kbd>C</kbd></dt><dd>Crouch (hold). Quieter, and harder for him to spot you</dd>
+        <dt><kbd>Shift</kbd></dt><dd>Hurry (hold). Loud, and it tires you out</dd>
         <dt><kbd>Esc</kbd> or <kbd>P</kbd></dt><dd>Pause</dd>
         <dt><kbd>Space</kbd></dt><dd>Hold during a cutscene to skip it</dd>
       </dl>
@@ -137,10 +145,23 @@
           <div class="inv-detail">
             <h3 id="inv-name"></h3>
             <p id="inv-desc"></p>
+            <div id="inv-actions" class="inv-actions"></div>
+          </div>
+          <div class="inv-files">
+            <span class="label">Notes found</span>
+            <div id="inv-notes"></div>
           </div>
         </aside>
       </div>
     </div>
+  </section>
+
+  <section id="note-screen" class="screen dim" hidden>
+    <article class="note-paper">
+      <h2 id="note-title"></h2>
+      <p id="note-text"></p>
+      <button type="button" class="ghost strong" id="btn-note-close">Put it down</button>
+    </article>
   </section>
 
   <section id="click-to-play" class="screen" hidden>
@@ -156,6 +177,8 @@
 <script src="js/core/settings.js"></script>
 <script src="js/core/audio.js"></script>
 <script src="js/core/textures.js"></script>
+<script src="js/core/textures2.js"></script>
+<script src="js/core/post.js"></script>
 <script src="js/core/fx.js"></script>
 <script src="js/core/input.js"></script>
 <script src="js/world/kit.js"></script>
@@ -168,6 +191,10 @@
 <script src="js/world/bathroom.js"></script>
 <script src="js/player/player.js"></script>
 <script src="js/player/inventory.js"></script>
+<script src="js/world/level.js"></script>
+<script src="js/world/furniture.js"></script>
+<script src="js/world/house.js"></script>
+<script src="js/ai/pigman.js"></script>
 <script src="js/cutscene/director.js"></script>
 <script src="js/cutscene/intro.js"></script>
 <script src="js/main.js"></script>
