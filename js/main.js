@@ -144,7 +144,7 @@
   function fuseObjective() {
     const fb = house.fuseBox.it;
     if (fb.powered) FX.objective('The power is back on. Something in the house just woke up...');
-    else FX.objective('Find the fuses (' + game.flags.fusesFound + '/4) for the fuse box in the control room');
+    else FX.objective('Find the fuses (' + game.flags.fusesFound + '/4) for the fuse box in the electrical room');
   }
 
   // ---------- examining & using things ----------

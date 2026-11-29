@@ -79,7 +79,7 @@
       }),
     },
     fuse: {
-      name: 'Fuse', w: 1, h: 1, desc: 'A heavy old ceramic fuse. The fuse box in the control room needs four of these.',
+      name: 'Fuse', w: 1, h: 1, desc: 'A heavy old ceramic fuse. The fuse box in the electrical room needs four of these.',
       art: () => art(1, 1, (x, W, H) => {
         x.fillStyle = '#d8d0b8'; x.fillRect(W * 0.28, H * 0.3, W * 0.44, H * 0.4);
         x.fillStyle = '#c8a050'; x.fillRect(W * 0.16, H * 0.33, W * 0.12, H * 0.34); x.fillRect(W * 0.72, H * 0.33, W * 0.12, H * 0.34);

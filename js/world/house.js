@@ -1,9 +1,9 @@
 // THE HOUSE. Two floors around the bathroom you wake up in.
-//   Upstairs (y=0):    bathroom, hall, Granny's bedroom, nursery, camera room, landing, guest bedroom,
-//                      the balcony outside, and the Doctor's wing (morgue + control room), which you can
+//   Upstairs (y=0):    bathroom, hall, Granny's bedroom, nursery, sewing room, landing, guest bedroom,
+//                      the balcony outside, and the Doctor's wing (morgue + electrical room), which you can
 //                      only reach by going out across the balcony
-//   Ground (y=-3.2):   foyer, living room, dining room, kitchen, back hall, laundry, sewing room, then
-//                      behind a heavy locked door a long back corridor: library, office and the garage at the end
+//   Ground (y=-3.2):   foyer, living room, dining room, kitchen, back hall, laundry, control room (cameras),
+//                      then behind a heavy locked door a long back corridor: library, office and the garage at the end
 // Rooms are rectangles with a 0.2m wall gap between neighbours. Doors sit in those gaps.
 (function (G) {
   const K = G.Kit, T = G.Tex, U = G.U, F = G.Furniture, C = G.Chars;
@@ -16,7 +16,7 @@
     { id: 'hallU', name: 'Upstairs Hall', fy: UP, r: [-8.8, 1.6, 8.8, 3.6], h: 2.6, paper: 'mustard', wain: 'light', floor: 'wood', nav: [[-7.5, 2.6], [-4.6, 2.6], [-3.0, 2.6], [0.6, 2.6], [3.0, 2.6], [4.6, 2.6], [7.0, 2.6]] },
     { id: 'granny', name: "Granny's Bedroom", fy: UP, r: [-8.8, -4.0, -1.8, 1.4], h: 2.6, paper: 'rose', wain: 'light', floor: 'woodDark', nav: [[-3.0, 0.5], [-4.8, -0.6], [-7.2, -0.4]], win: [['n', -7.8]] },
     { id: 'nursery', name: 'Nursery', fy: UP, r: [1.8, -4.0, 8.8, 1.4], h: 2.6, paper: 'blue', wain: 'light', floor: 'wood', nav: [[3.0, 0.5], [5.0, -1.2], [7.0, 0.2]], win: [['n', 3.2]] },
-    { id: 'cams', name: 'Camera Room', fy: UP, r: [-8.8, 3.8, -3.4, 8.6], h: 2.6, paper: 'brown', wain: 'dark', floor: 'woodDark', nav: [[-4.6, 4.7], [-6.0, 6.2]] },
+    { id: 'sewing', name: 'Sewing Room', fy: UP, r: [-8.8, 3.8, -3.4, 8.6], h: 2.6, paper: 'rose', wain: 'light', floor: 'wood', nav: [[-4.6, 4.7], [-6.0, 6.2], [-5.0, 7.6]], win: [['w', 5.0]] },
     {
       id: 'landing', name: 'Landing', fy: UP, r: [-3.2, 3.8, 3.2, 13.0], h: 2.6, paper: 'cream', wain: 'light', floor: 'wood', holes: [[0.6, 5.0, 2.0, 10.6]], win: [['s', -1.4]],
       nav: [[-1.0, 4.5], [1.3, 4.5], [-1.6, 8.0], [-2.3, 10.4], [-0.5, 11.9], [1.4, 11.9], [2.65, 11.0], [2.65, 6.0], [2.65, 4.5]],
@@ -25,7 +25,7 @@
     { id: 'guest', name: 'Guest Bedroom', fy: UP, r: [-8.8, 8.8, -3.4, 13.0], h: 2.6, paper: 'teal', wain: 'light', floor: 'wood', nav: [[-4.3, 10.4], [-6.1, 12.2], [-7.6, 11.6]], win: [['w', 11.0]] },
     // the Doctor's wing: nailed shut from the landing, so the balcony is the only way in
     { id: 'morgue', name: 'Morgue', fy: UP, r: [3.4, 8.8, 8.8, 13.0], h: 2.6, base: true, tiles: true, nav: [[6.1, 12.3], [6.1, 10.9], [4.0, 9.7]], links: [[0, 1], [1, 2]] },
-    { id: 'control', name: 'Control Room', fy: UP, r: [3.4, 3.8, 8.8, 8.6], h: 2.6, base: true, nav: [[4.0, 7.9], [4.6, 5.2], [7.2, 5.6]], links: [[0, 1], [1, 2]] },
+    { id: 'electrical', name: 'Electrical Room', fy: UP, r: [3.4, 3.8, 8.8, 8.6], h: 2.6, base: true, nav: [[4.0, 7.9], [4.6, 5.2], [7.2, 5.6]], links: [[0, 1], [1, 2]] },
     { id: 'balcony', name: 'Balcony', fy: UP, r: [-8.8, 13.2, 8.8, 14.8], h: 2.75, outdoor: true, walls: ['n'], step: 'wood', nav: [[-6.1, 14.0], [-2.0, 14.0], [2.0, 14.0], [6.1, 14.0]], win: [['n', -1.4]] },
 
     // ---------------- ground floor ----------------
@@ -39,7 +39,8 @@
     { id: 'kitchen', name: 'Kitchen', fy: GR, r: [-8.8, 9.6, -3.4, 13.0], h: 2.9, paper: 'mustard', wain: 'tile', floor: 'checker', step: 'tile', win: [['w', 11.6]], nav: [[-6.1, 10.3], [-4.3, 11.7], [-7.6, 11.3]] },
     { id: 'backhall', name: 'Back Hall', fy: GR, r: [-3.2, -4.0, 3.2, 3.6], h: 2.9, paper: 'cream', wain: 'light', floor: 'wood', nav: [[-0.8, 3.0], [0, 0.6], [-2.4, 0.6], [2.4, 0.6], [0, -3.3]] },
     { id: 'laundry', name: 'Laundry', fy: GR, r: [-8.8, -4.0, -3.4, 3.6], h: 2.9, paper: 'mustard', wain: 'tile', floor: 'checker', step: 'tile', nav: [[-4.4, 0.6], [-6.0, -0.4], [-6.2, 2.6]], win: [['w', -1.0]] },
-    { id: 'sewing', name: 'Sewing Room', fy: GR, r: [3.4, -4.0, 8.8, 3.6], h: 2.9, paper: 'rose', wain: 'light', floor: 'wood', nav: [[4.4, 0.6], [6.2, -0.6], [6.0, 2.4]], win: [['e', 0.0]] },
+    // the security control room: camera monitors, and the key box with the garage key (id stays 'cams')
+    { id: 'cams', name: 'Control Room', fy: GR, r: [3.4, -4.0, 8.8, 3.6], h: 2.9, paper: 'cream', wain: 'dark', floor: 'woodDark', nav: [[4.4, 0.6], [6.2, -0.8], [6.0, 1.9]], win: [['e', 0.0]] },
     // behind the heavy door: a long dark corridor with the library and the office off it, and the garage at the end
     { id: 'corridor', name: 'Back Corridor', fy: GR, r: [-1.4, -10.0, 1.4, -4.2], h: 2.9, paper: 'brown', wain: 'dark', floor: 'woodDark', nav: [[0, -4.9], [0, -7.1], [0, -9.4]] },
     {
@@ -57,12 +58,12 @@
     { id: 'bathDoor', a: 'bath', b: 'hallU', axis: 'z', c: 0.6, w: 0.8, existing: true, locked: 'pick' },
     { a: 'granny', b: 'hallU', axis: 'z', c: -3.0, w: 0.9, into: 'a' },
     { a: 'nursery', b: 'hallU', axis: 'z', c: 3.0, w: 0.9, into: 'a' },
-    { id: 'camsDoor', a: 'hallU', b: 'cams', axis: 'z', c: -4.6, w: 0.9, into: 'b', locked: 'pick' },
+    { a: 'hallU', b: 'sewing', axis: 'z', c: -4.6, w: 0.9, into: 'b' },
     { a: 'hallU', b: 'landing', axis: 'z', c: 0, w: 4.6, arch: true },
     { a: 'guest', b: 'landing', axis: 'x', c: 10.4, w: 0.9, into: 'a' },
     { id: 'guestBalcony', a: 'guest', b: 'balcony', axis: 'z', c: -6.1, w: 0.9, into: 'a', label: 'Balcony door' },
     { id: 'morgueBalcony', a: 'morgue', b: 'balcony', axis: 'z', c: 6.1, w: 0.9, into: 'a', label: 'Balcony door' },
-    { id: 'controlDoor', a: 'control', b: 'morgue', axis: 'z', c: 4.0, w: 0.9, into: 'a', locked: 'pick', metal: true },
+    { id: 'electricalDoor', a: 'electrical', b: 'morgue', axis: 'z', c: 4.0, w: 0.9, into: 'a', locked: 'pick', metal: true },
 
     { a: 'foyer', b: 'living', axis: 'x', c: 11.6, w: 1.5, arch: true },
     { a: 'dining', b: 'foyer', axis: 'x', c: 6.9, w: 1.3, arch: true },
@@ -70,7 +71,7 @@
     { a: 'dining', b: 'kitchen', axis: 'z', c: -6.1, w: 1.0, into: 'b' },
     { a: 'backhall', b: 'foyer', axis: 'z', c: -0.8, w: 1.5, arch: true },
     { a: 'laundry', b: 'backhall', axis: 'x', c: 0.6, w: 0.9, into: 'a' },
-    { a: 'backhall', b: 'sewing', axis: 'x', c: 0.6, w: 0.9, into: 'b' },
+    { id: 'camsDoor', a: 'backhall', b: 'cams', axis: 'x', c: 0.6, w: 0.9, into: 'b', locked: 'pick' },
     { id: 'backDoor', a: 'corridor', b: 'backhall', axis: 'z', c: 0, w: 1.0, into: 'a', locked: 'key:back', label: 'Heavy door', metal: true },
     { a: 'library', b: 'corridor', axis: 'x', c: -7.1, w: 1.0, into: 'a' },
     { a: 'corridor', b: 'office', axis: 'x', c: -7.1, w: 0.9, into: 'b' },
@@ -612,22 +613,20 @@
       pic('nursery', 'n', 5.3, 1.7, 9, 0.4, 0.5);
       pic('nursery', 's', 6.6, 1.6, 25);
 
-      // camera room (locked) - the garage key hangs in the key box on the wall
-      fixture('bulb', -6.1, UP + 2.2, 6.0, { intensity: 0.7, flicker: 0.4 });
-      const desk = F.securityDesk(L, root, -6.1, UP, 8.15, Math.PI);
-      F.chair(L, root, -6.1, UP, 7.3, Math.PI, { seat: m.black });
-      F.shelf(L, root, -8.6, UP, 5.4, Math.PI / 2, { w: 1.4, seed: 4 });
-      P('lockpick', root, -8.55, UP + 1.13, 5.0, { rot: 0.5 });
-      note('donors', root, -5.2, UP + 0.79, 7.85, 0.2);
-      for (let i = 0; i < 9; i++) K.rbox(root, 0.1, 0.02, 0.065, m.black, -8.6, UP + 0.63 + (i % 3) * 0.02, 5.6 + Math.floor(i / 3) * 0.12);
-      const keyBox = F.keyBox(L, groups.cams, -8.79, UP + 1.45, 7.2, Math.PI / 2, { label: 'Key box' });
-      K.rbox(keyBox.inside, 0.34, 0.015, 0.07, m.walnut, 0, -0.06, 0); // little shelf
-      P('garageKey', keyBox.inside, 0.02, -0.052, 0, { rot: 0.2, hw: 0.3, hh: 0.26, container: keyBox.it });
-      [-0.12, 0.12].forEach((kx, i) => { const fk = K.rbox(keyBox.inside, 0.008, 0.07, 0.006, K.phong(0xb08a3a, { shininess: 80 }), kx, 0.07, 0); fk.rotation.z = i ? 0.1 : -0.1; });
-      F.trashBag(root, -3.9, UP, 8.1);
-      pic('cams', 'n', -7.4, 1.65, 26);
+      // sewing room (upstairs)
+      fixture('shade', -6.1, UP + 2.3, 6.2, { flicker: 0.35 });
+      F.sewingTable(L, root, -6.1, UP, 4.25, 0);
+      F.chair(L, root, -6.1, UP, 4.85, Math.PI, { seat: m.red, solid: false });
+      F.mannequin(L, root, -8.1, UP, 4.4, 0.6); F.mannequin(L, root, -3.9, UP, 8.1, -2.4);
+      corpse('sit', root, -8.1, UP, 7.9, -Math.PI / 4, { skin: 0xa8a098, shirt: 0x7a5a6a, sleeve: 'long', seed: 4, hair: 0x6a5040 });
+      F.chair(L, root, -8.1, UP, 7.9, -Math.PI / 4, { solid: true, seat: m.olive });
+      const swDress = F.dresser(L, root, -8.54, UP, 6.4, Math.PI / 2, { w: 1.0, rows: 3 });
+      P('lockpick', swDress.drawers[1].g, 0, swDress.drawers[1].floorY, 0, { container: swDress.drawers[1].it });
+      for (let i = 0; i < 5; i++) K.rbox(root, 0.4, 0.06, 0.3, [m.red, m.blanket, m.olive, m.beige, m.floral][i], -6.4 + (i % 3) * 0.5, UP + 0.03 + Math.floor(i / 3) * 0.06, 7.4 + (i % 2) * 0.3).rotation.y = i;
+      F.rug(root, -6.1, UP, 6.4, 2.2, 1.6, 'red');
+      pic('sewing', 's', -5.4, 1.65, 35);
 
-      // control room (fuse box) - in the Doctor's wing, behind a locked door off the morgue
+      // electrical room (fuse box) - in the Doctor's wing, behind a locked door off the morgue
       fixture('bulb', 6.1, UP + 2.25, 6.0, { flicker: 0.5 }); fixture('red', 4.4, UP + 2.3, 4.6, { flicker: 0.3 });
       const fuseBox = F.fuseBox(L, root, 8.7, UP, 5.4, -Math.PI / 2);
       F.generator(L, root, 6.0, UP, 4.2, 0);
@@ -640,8 +639,8 @@
       note('power', bench, -0.3, 0.91, 0.0, 0.3);
       F.shelf(L, root, 8.6, UP, 7.7, -Math.PI / 2, { w: 1.2, seed: 9, mat: m.dark });
       // the back of the morgue's body fridge sticks out into this room
-      K.rbox(groups.control, 2.42, 1.9, 2.08, G.Mat.steel(), 6.1, UP + 0.95, 7.76, 0, 0.04);
-      K.rbox(groups.control, 0.9, 0.5, 0.06, m.dark, 6.1, UP + 1.25, 6.7);
+      K.rbox(groups.electrical, 2.42, 1.9, 2.08, G.Mat.steel(), 6.1, UP + 0.95, 7.76, 0, 0.04);
+      K.rbox(groups.electrical, 0.9, 0.5, 0.06, m.dark, 6.1, UP + 1.25, 6.7);
       for (let i = 0; i < 4; i++) K.cyl(root, 0.05, 0.05, 2.6, m.rust, 3.6 + i * 0.15, UP + 1.3, 3.95, 8);
       K.cyl(root, 0.06, 0.06, 4.4, m.rust, 6.1, UP + 2.45, 3.95, 8).rotation.z = Math.PI / 2;
 
@@ -790,18 +789,24 @@
       K.cyl(root, 0.006, 0.006, 3.6, m.white, -6.4, GR + 2.25, 1.0, 4).rotation.z = Math.PI / 2;
       pic('laundry', 'n', -4.4, 1.7, 34);
 
-      // sewing room
-      fixture('shade', 6.1, GR + 2.6, -0.2, { flicker: 0.35 });
-      F.sewingTable(L, root, 6.1, GR, -3.55, 0);
-      F.chair(L, root, 6.1, GR, -2.95, Math.PI, { seat: m.red, solid: false });
-      F.mannequin(L, root, 4.2, GR, -3.3, 0.6); F.mannequin(L, root, 8.2, GR, 2.8, -2.2);
-      corpse('sit', root, 8.2, GR, -3.3, -Math.PI / 4 + Math.PI, { skin: 0xa8a098, shirt: 0x7a5a6a, sleeve: 'long', seed: 4, hair: 0x6a5040 });
-      F.chair(L, root, 8.2, GR, -3.3, -Math.PI / 4 + Math.PI, { solid: true, seat: m.olive });
-      const swDress = F.dresser(L, root, 3.66, GR, 1.6, Math.PI / 2, { w: 1.0, rows: 3 });
-      P('lockpick', swDress.drawers[1].g, 0, swDress.drawers[1].floorY, 0, { container: swDress.drawers[1].it });
-      for (let i = 0; i < 5; i++) K.rbox(root, 0.4, 0.06, 0.3, [m.red, m.blanket, m.olive, m.beige, m.floral][i], 5.0 + (i % 3) * 0.5, GR + 0.03 + Math.floor(i / 3) * 0.06, 2.6 + (i % 2) * 0.3).rotation.y = i;
-      F.rug(root, 6.1, GR, -0.4, 2.2, 1.8, 'red');
-      pic('sewing', 's', 6.1, 1.65, 35);
+      // control room (ground floor, locked): the security monitors, and the garage key in the key box
+      fixture('fluoro', 6.1, GR + 2.85, -1.6, { intensity: 1.1, flicker: 0.3, color: 0xe8f0e0 });
+      fixture('bulb', 6.1, GR + 2.5, 2.0, { intensity: 0.9, flicker: 0.5 });
+      const desk = F.securityDesk(L, root, 6.1, GR, -3.55, 0);
+      F.chair(L, root, 6.1, GR, -2.7, Math.PI, { seat: m.black });
+      note('donors', root, 5.2, GR + 0.79, -3.32, 0.2);
+      F.shelf(L, root, 3.6, GR, -2.4, Math.PI / 2, { w: 1.4, seed: 4 });
+      P('lockpick', root, 3.65, GR + 1.13, -2.8, { rot: 0.5 });
+      for (let i = 0; i < 9; i++) K.rbox(root, 0.065, 0.02, 0.1, m.black, 3.6, GR + 0.63 + (i % 3) * 0.02, -2.2 + Math.floor(i / 3) * 0.12); // video tapes
+      const keyBox = F.keyBox(L, groups.cams, 8.79, GR + 1.45, 2.0, -Math.PI / 2, { label: 'Key box' });
+      K.rbox(keyBox.inside, 0.34, 0.015, 0.07, m.walnut, 0, -0.06, 0); // little shelf
+      P('garageKey', keyBox.inside, 0.02, -0.052, 0, { rot: 0.2, hw: 0.3, hh: 0.26, container: keyBox.it });
+      [-0.12, 0.12].forEach((kx, i) => { const fk = K.rbox(keyBox.inside, 0.008, 0.07, 0.006, K.phong(0xb08a3a, { shininess: 80 }), kx, 0.07, 0); fk.rotation.z = i ? 0.1 : -0.1; });
+      F.sofa(L, root, 5.6, GR, 3.1, Math.PI, { w: 1.9, mat: m.olive }); // where he sits and watches the screens
+      F.rug(root, 6.1, GR, 0.2, 2.4, 1.8, 'cream');
+      F.trashBag(root, 8.3, GR, 3.1); F.trashBag(root, 8.0, GR, 3.3, 0.8);
+      F.debris(root, 3.6, -3.0, 8.6, 3.4, GR, 18, 20);
+      pic('cams', 's', 7.8, 1.7, 26); pic('cams', 'w', -0.9, 1.65, 34);
 
       // ---------------- behind the heavy door: the back corridor ----------------
       fixture('bulb', 0, GR + 2.5, -5.6, { flicker: 0.6 }); fixture('bulb', 0, GR + 2.5, -8.8, { flicker: 0.35, intensity: 0.9 });
@@ -862,7 +867,7 @@
       pic('office', 'n', 3.0, 1.7, 39); pic('office', 'n', 7.3, 1.7, 40); pic('office', 's', 6.8, 1.7, 41);
       F.rug(root, 5.2, GR, -7.0, 3.0, 2.0, 'cream');
 
-      // garage (at the far end of the back corridor; the key is in the camera room)
+      // garage (at the far end of the back corridor; the key is in the control room)
       fixture('bulb', 1.2, GR + 2.7, -12.6, { flicker: 0.5, intensity: 0.95 });
       fixture('fluoro', -2.0, GR + 2.92, -15.6, { flicker: 0.85, intensity: 0.9, color: 0xe8f0ff });
       for (let z = -17.0; z < -10.4; z += 1.2) K.rbox(groups.garage, 9.2, 0.16, 0.08, m.walnut, 0, GR + 2.9, z);
