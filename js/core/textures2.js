@@ -41,6 +41,8 @@
     blue: { bg: [160, 176, 186], ink: [92, 112, 136], leaf: [120, 136, 120], seed: 4, stripe: true },
     brown: { bg: [96, 72, 54], ink: [140, 110, 70], leaf: [70, 60, 40], seed: 5, damask: true },
     mustard: { bg: [190, 164, 104], ink: [120, 80, 50], leaf: [110, 104, 60], seed: 6, stripe: true },
+    wine: { bg: [112, 52, 46], ink: [168, 128, 84], leaf: [84, 52, 40], seed: 7, damask: true },
+    teal: { bg: [124, 150, 146], ink: [72, 98, 92], leaf: [92, 112, 92], seed: 8 },
   };
   function flower(x, px, py, s, P, R) {
     x.fillStyle = rgba(P.leaf[0], P.leaf[1], P.leaf[2], 0.55);

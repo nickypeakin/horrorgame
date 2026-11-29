@@ -28,6 +28,35 @@
     if (parent) parent.add(m);
     return m;
   };
+  // Box with softly rounded edges and corners (smooth normals, so it shades round, not blocky).
+  // r = edge radius in metres (auto: a few cm, never more than 30% of the thinnest side).
+  K.rboxGeo = function (w, h, d, r) {
+    if (r == null) r = Math.min(0.03, Math.min(w, h, d) * 0.3);
+    r = Math.min(r, Math.min(w, h, d) * 0.49);
+    if (r < 0.002) return K.boxGeo(w, h, d);
+    const k = 'r' + w + '|' + h + '|' + d + '|' + r;
+    if (geoCache[k]) return geoCache[k];
+    const g = new THREE.BoxGeometry(1, 1, 1, 3, 3, 3);
+    const P = g.attributes.position, N = g.attributes.normal;
+    const hx = w / 2 - r, hy = h / 2 - r, hz = d / 2 - r, n = new THREE.Vector3();
+    const s = (c) => (c > 0 ? 1 : -1);
+    const e = (c) => s(c) * Math.max(0, Math.abs(c * 3) - 0.5);
+    for (let i = 0; i < P.count; i++) {
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+      n.set(e(x), e(y), e(z)).normalize();
+      P.setXYZ(i, s(x) * hx + n.x * r, s(y) * hy + n.y * r, s(z) * hz + n.z * r);
+      N.setXYZ(i, n.x, n.y, n.z);
+    }
+    g.computeBoundingSphere();
+    return (geoCache[k] = g);
+  };
+  K.rbox = function (parent, w, h, d, mat, x, y, z, ry, r) {
+    const m = new THREE.Mesh(K.rboxGeo(w, h, d, r), mat);
+    m.position.set(x || 0, y || 0, z || 0);
+    if (ry) m.rotation.y = ry;
+    if (parent) parent.add(m);
+    return m;
+  };
   // Box from min/max corners (handy for room layouts)
   K.boxMM = function (parent, x0, y0, z0, x1, y1, z1, mat) {
     return K.box(parent, x1 - x0, y1 - y0, z1 - z0, mat, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);

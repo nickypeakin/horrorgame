@@ -970,8 +970,8 @@
     A.setMuffle(0, 0.5);
     A.state.monitor.on = false;
     A.stopLoop('tinnitus', 0.2);
-    A.loop('room', 0.25, 1); A.state.drips.on = true; A.state.creaks.on = true;
-    A.loop('drone', 0.26, 2);
+    A.loop('room', 0.2, 1); A.state.drips.on = true; A.state.creaks.on = true;
+    A.loop('drone', 0.16, 2);
     A.loop('buzz', 0.008, 1);
     A.state.heart.on = true; A.state.heart.bpm = 66; A.state.heart.vol = 0.18;
     A.state.breath.on = true; A.state.breath.panic = 0.15; A.state.breath.vol = 0.16;

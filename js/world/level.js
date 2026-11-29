@@ -18,22 +18,29 @@
     },
     lockpick(g) {
       const steel = K.phong(0xb8bec4, { shininess: 90 });
-      K.box(g, 0.11, 0.004, 0.008, steel, 0, 0.004, 0);
-      K.box(g, 0.02, 0.004, 0.012, steel, 0.06, 0.004, 0.003);
-      const t = K.box(g, 0.08, 0.004, 0.006, steel, 0.0, 0.004, 0.03); t.rotation.y = 0.3;
-      K.box(g, 0.03, 0.012, 0.016, K.lam(0x3a2a1a), -0.06, 0.008, 0);
+      K.rbox(g, 0.11, 0.004, 0.008, steel, 0, 0.004, 0);
+      K.rbox(g, 0.02, 0.004, 0.012, steel, 0.06, 0.004, 0.003);
+      const t = K.rbox(g, 0.08, 0.004, 0.006, steel, 0.0, 0.004, 0.03); t.rotation.y = 0.3;
+      K.rbox(g, 0.03, 0.012, 0.016, K.lam(0x3a2a1a), -0.06, 0.008, 0);
     },
     fuse(g) {
       const c = K.cyl(g, 0.014, 0.014, 0.07, K.lam(0xd8d0b8), 0, 0.016, 0, 10); c.rotation.z = Math.PI / 2;
       [-0.035, 0.035].forEach((x) => { const e = K.cyl(g, 0.016, 0.016, 0.014, K.phong(0xc8a050, { shininess: 80 }), x, 0.016, 0, 10); e.rotation.z = Math.PI / 2; });
-      const w = K.box(g, 0.03, 0.002, 0.006, K.basic(0x8a1010), 0, 0.031, 0); w.visible = true;
+      const w = K.rbox(g, 0.03, 0.002, 0.006, K.basic(0x8a1010), 0, 0.031, 0); w.visible = true;
     },
     key(g) {
       const brass = K.phong(0xb08a3a, { shininess: 90, specular: 0x886633 });
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.005, 6, 14), brass); ring.rotation.x = Math.PI / 2; ring.position.set(-0.04, 0.005, 0); g.add(ring);
-      K.box(g, 0.06, 0.006, 0.008, brass, 0.0, 0.005, 0);
-      K.box(g, 0.008, 0.006, 0.016, brass, 0.025, 0.005, 0.01); K.box(g, 0.008, 0.006, 0.012, brass, 0.012, 0.005, 0.008);
-      const tag = K.box(g, 0.035, 0.003, 0.022, K.lam(0xb02020), -0.075, 0.003, 0.01); tag.rotation.y = 0.4;
+      K.rbox(g, 0.06, 0.006, 0.008, brass, 0.0, 0.005, 0);
+      K.rbox(g, 0.008, 0.006, 0.016, brass, 0.025, 0.005, 0.01); K.rbox(g, 0.008, 0.006, 0.012, brass, 0.012, 0.005, 0.008);
+      const tag = K.rbox(g, 0.035, 0.003, 0.022, K.lam(0xb02020), -0.075, 0.003, 0.01); tag.rotation.y = 0.4;
+    },
+    garageKey(g) {
+      const steel = K.phong(0xa8acb0, { shininess: 90, specular: 0x888888 });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.006, 6, 14), steel); ring.rotation.x = Math.PI / 2; ring.position.set(-0.045, 0.006, 0); g.add(ring);
+      K.rbox(g, 0.07, 0.007, 0.01, steel, 0.005, 0.006, 0);
+      K.rbox(g, 0.01, 0.007, 0.018, steel, 0.03, 0.006, 0.012); K.rbox(g, 0.01, 0.007, 0.012, steel, 0.015, 0.006, 0.009);
+      const tag = K.rbox(g, 0.05, 0.005, 0.03, K.lam(0xd8b020), -0.09, 0.004, 0.012); tag.rotation.y = 0.3;
     },
     teddy(g) {
       const fur = K.lam(0x7a5434, { map: G.Tex.cloth('#a07850', 21) });
@@ -56,15 +63,15 @@
       chain.rotation.x = Math.PI / 2; chain.position.set(0.035, 0.004, 0.01); g.add(chain);
     },
     cassette(g) {
-      K.box(g, 0.1, 0.016, 0.064, K.lam(0x1c1c1c), 0, 0.008, 0);
-      K.box(g, 0.07, 0.001, 0.035, K.lam(0xd8d0b8), 0, 0.017, -0.006);
+      K.rbox(g, 0.1, 0.016, 0.064, K.lam(0x1c1c1c), 0, 0.008, 0);
+      K.rbox(g, 0.07, 0.001, 0.035, K.lam(0xd8d0b8), 0, 0.017, -0.006);
     },
     bandage(g) {
       const b = K.cyl(g, 0.03, 0.03, 0.05, K.lam(0xe0dcd0), 0, 0.03, 0, 12); b.rotation.z = Math.PI / 2;
     },
     fork(g) {
       const dull = K.phong(0x9aa0a4, { shininess: 60 });
-      K.box(g, 0.014, 0.004, 0.12, dull, 0, 0.003, 0.05); K.box(g, 0.03, 0.004, 0.03, dull, 0, 0.003, -0.025);
+      K.rbox(g, 0.014, 0.004, 0.12, dull, 0, 0.003, 0.05); K.rbox(g, 0.03, 0.004, 0.03, dull, 0, 0.003, -0.025);
     },
   };
 
@@ -264,13 +271,16 @@
       if (it.container) it.enabled = () => it.container.open;
       return it;
     };
-    L.note = function (parent, x, y, z, rot, title, text) {
+    L.note = function (parent, x, y, z, rot, title, text, o) {
+      o = o || {};
       const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = rot || 0; g.userData.dynamic = true; parent.add(g);
       const p = K.box(g, 0.16, 0.003, 0.21, K.lam(0xffffff, { map: G.Tex.paper() }), 0, 0.002, 0);
       p.rotation.y = 0.1;
       const glint = K.glow(g, 0xfff2d0, 0.12, 0, 0.04, 0, 0);
       const hit = K.box(g, 0.3, 0.1, 0.3, K.basic(0xffffff), 0, 0.03, 0); hit.visible = false;
-      return L.add({ kind: 'note', label: title, title, text, meshes: [hit], anchor: g, group: g, glint });
+      const it = L.add({ kind: 'note', label: title, title, text, meshes: [hit], anchor: g, group: g, glint, container: o.container || null });
+      if (it.container) it.enabled = () => it.container.open;
+      return it;
     };
     L.examine = function (meshes, label, text, anchor) {
       return L.add({ kind: 'examine', label, text, meshes, anchor: anchor || meshes[0] });
@@ -375,10 +385,14 @@
     L.listener = new V3();
     L.noise = function (p, radius) { L.noises.push({ p: p.clone(), r: radius, t: L.time }); if (L.noises.length > 12) L.noises.shift(); };
     // volume + pan for a sound at p heard by the player (quieter through floors)
+    // Falls off quickly with distance; walls and closed doors in between muffle it a lot,
+    // and a whole floor in between even more. (So you only hear him when he's close.)
     L.hear = function (p, yaw) {
       const d = p.distanceTo(L.listener);
-      let v = 1 / (1 + d * d * 0.06);
-      if (Math.abs(p.y - L.listener.y) > 1.8) v *= 0.35;
+      let v = 1 / (1 + d * d * 0.11);
+      const fa = p.y > -0.2 ? 1 : 0, fb = L.listener.y > -0.2 ? 1 : 0; // which floor (upstairs / ground)
+      if (fa !== fb) v *= 0.22;
+      else if (!L.los(p.x, p.z, L.listener.x, L.listener.z, fa ? 1.0 : -2.2)) v *= 0.3;
       const dx = p.x - L.listener.x, dz = p.z - L.listener.z;
       const ang = Math.atan2(-dx, -dz) - (yaw || L.listenerYaw || 0);
       return { v, pan: -Math.sin(ang) * 0.8 };

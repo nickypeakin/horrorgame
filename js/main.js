@@ -74,6 +74,7 @@
   function resetWorld() {
     game.flags = { fusesFound: 0, caught: 0 };
     game.notes = [];
+    game.fear = 0; game.wasOutside = undefined;
     G.Inventory.reset();
     scenes.bath.resetPickups();
     house.L.reset();
@@ -143,7 +144,7 @@
   function fuseObjective() {
     const fb = house.fuseBox.it;
     if (fb.powered) FX.objective('The power is back on. Something in the house just woke up...');
-    else FX.objective('Find the fuses (' + game.flags.fusesFound + '/4) for the fuse box in the basement');
+    else FX.objective('Find the fuses (' + game.flags.fusesFound + '/4) for the fuse box in the control room');
   }
 
   // ---------- examining & using things ----------
@@ -200,6 +201,11 @@
       default:
     }
   }
+  // which key opens which lock
+  const KEYS = {
+    'key:back': { item: 'key', ok: 'The Back Rooms Key turns with a heavy clunk. The door groans open... it smells like a hospital in there.', no: 'A heavy door with a big old keyhole. "KEEP OUT" is painted above it. I need the key for this one.' },
+    'key:garage': { item: 'garageKey', ok: 'The Garage Key fits. The lock grinds, and the door to the garage swings open.', no: 'Locked. There’s a sticker on it that says GARAGE. The key must be somewhere in the house.' },
+  };
   function tryLocked(it) {
     if (it.locked === 'pick') {
       if (G.Inventory.has('lockpick')) { startPick(it); return; }
@@ -214,12 +220,13 @@
       return;
     }
     if (it.locked && it.locked.indexOf('key:') === 0) {
-      if (G.Inventory.has('key')) {
-        G.Inventory.removeOne('key');
+      const k = KEYS[it.locked] || KEYS['key:back'];
+      if (G.Inventory.has(k.item)) {
+        G.Inventory.removeOne(k.item);
         it.locked = null; A.lockTurn();
         it.setOpen(true, false, 'player');
-        FX.message('The Basement Key turns. Stairs lead down into the dark.', 4.5);
-      } else { A.rattle(); FX.message('Locked tight. A big old keyhole... I need the key for this one.', 3.5); }
+        FX.message(k.ok, 4.5);
+      } else { A.rattle(); FX.shake(0.05); FX.message(k.no, 3.8); }
     }
   }
   // hold E to pick a lock
@@ -402,7 +409,7 @@
       player.spawn(-0.42, 0.06, -Math.PI / 2, -0.1);
       const bd = house.L.doors.find((d) => d.isBathDoor);
       if (bd) bd.setOpen(false, true);
-      const far = house.L.nodes.find((n) => n.id === 'corridor5');
+      const far = house.L.nodes.find((n) => n.id === 'kitchen1');
       pig.place(far.p, 0); pig.state = 'patrol'; pig.wait = 8; pig.path = [];
       FX.to('fade', 0, 1.5);
       FX.message('He dragged me back to the bathroom. My chest is throbbing.', 4.5);
@@ -530,6 +537,31 @@
     return !r || house.groups[r.id].visible;
   }
 
+  // wind, crickets and owls when you step out onto the balcony
+  function outsideSounds() {
+    const out = house.outside > 0.5;
+    if (out === game.wasOutside) return;
+    game.wasOutside = out;
+    A.loop('wind', out ? 0.26 : 0.03, 1.5);
+    A.loopVol('room', out ? 0.05 : 0.2, 1.5);
+    A.state.crickets.on = out; A.state.owl.on = out;
+    if (out) A.state.owl.acc = 4;
+  }
+  // Your heartbeat only kicks in when he's close or chasing you; you only breathe hard when you're tired.
+  function bodySounds(dt) {
+    const active = pig.state !== 'dormant' && pig.state !== 'off';
+    const sameFloor = Math.abs(pig.pos.y - player.pos.y) < 1.5;
+    const d = active && sameFloor ? Math.hypot(pig.pos.x - player.pos.x, pig.pos.z - player.pos.z) : 99;
+    const want = pig.state === 'chase' ? 1 : d < 5 ? 0.6 : d < 9 ? 0.3 : 0;
+    game.fear = U.damp(game.fear || 0, want, want > (game.fear || 0) ? 3 : 0.35, dt);
+    const f = game.fear, h = A.state.heart;
+    h.on = f > 0.08; h.bpm = U.lerp(74, 140, f); h.vol = U.lerp(0.05, 0.32, f);
+    const tired = 1 - player.stamina / 100;
+    const b = Math.max(f * 0.85, player.tired ? 0.9 : tired > 0.4 ? tired : 0);
+    const br = A.state.breath;
+    br.on = b > 0.15; br.panic = U.clamp(b, 0, 1); br.vol = U.lerp(0.05, 0.24, b);
+  }
+
   function loop(now) {
     requestAnimationFrame(loop);
     const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
@@ -571,10 +603,14 @@
         if (game.state === 'play') lightRef.copy(player.pos);
         if (game.state === 'cctv') { lightRef.copy(house.L.cams[cctvIndex].cam.position); lightRef.y -= 2.2; }
         house.L.update(dt, simTime, lightRef);
-        house.hemi.intensity = scenes.bath.mode === 'surgery' ? 0.04 : 0.3;
-        // ticking clocks you can hear
-        const h = Math.max(house.L.hear(house.clockPos).v, house.L.hear(house.lclockPos).v);
-        if (game.state === 'play' || game.state === 'cctv') A.loop('tick', Math.min(0.05, h * 0.08), 0.3);
+        house.hemi.intensity = scenes.bath.mode === 'surgery' ? 0.04 : 0.3 + 0.32 * house.outside;
+        if (game.state === 'play' || game.state === 'cctv') {
+          // ticking clocks you can hear
+          const h = Math.max(house.L.hear(house.clockPos).v, house.L.hear(house.lclockPos).v);
+          A.loop('tick', Math.min(0.03, h * 0.05), 0.3);
+          outsideSounds();
+          if (game.state === 'play') bodySounds(dt);
+        }
       }
       FX.update(dt);
       A.update(dt);

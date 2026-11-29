@@ -7,8 +7,8 @@
   const _v = new V3(), _to = new V3();
 
   function grunt(h) {
-    if (h.v < 0.03) return;
-    const v = Math.min(0.5, h.v * 0.9);
+    if (h.v < 0.05) return;
+    const v = Math.min(0.4, h.v * 0.8);
     // low wet pig snort: two noise bursts through a low formant, plus a voiced grunt
     A.noise({ filter: 'bandpass', freq: 380, Q: 3, vol: 0.5 * v, attack: 0.02, hold: 0.12, release: 0.08, pan: h.pan });
     A.noise({ filter: 'bandpass', freq: 300, Q: 3, vol: 0.45 * v, attack: 0.02, hold: 0.1, release: 0.1, when: 0.22, pan: h.pan });
@@ -37,7 +37,7 @@
         reset() { me.state = 'dormant'; ch.root.visible = false; me.path = []; A.stopLoop('chase', 0.4); },
         activate(at) {
           if (S.get('kidnapper') === 'off') { me.state = 'off'; ch.root.visible = false; return; }
-          me.place(at || L.nodes.find((n) => n.id === 'corridor5').p, 0);
+          me.place(at || L.nodes.find((n) => n.id === 'kitchen1').p, 0);
           ch.root.visible = true;
           me.state = 'patrol'; me.wait = 2;
         },
@@ -111,7 +111,7 @@
           if (sees && me.state !== 'chase') {
             me.state = 'chase'; me.lostTimer = 0;
             A.stinger(true); squeal();
-            A.loop('chase', 0.5, 0.3, 'music');
+            A.loop('chase', 0.3, 0.3, 'music');
             G.FX.shake(0.25);
           }
           if (me.state === 'chase') {
@@ -162,15 +162,15 @@
           const step = Math.floor(me.phase / Math.PI);
           if (step !== me.lastStep && me.speed > 0.05) {
             const h = L.hear(me.pos);
-            if (h.v > 0.02) {
+            if (h.v > 0.035) {
               const rm = L.roomAt(me.pos.x, me.pos.y, me.pos.z);
-              A.footstep(rm ? rm.step : 'wood', Math.min(1.4, h.v * 2.2), h.pan);
-              A.thud(Math.min(0.5, h.v * 0.9));
+              A.footstep(rm ? rm.step : 'wood', Math.min(0.9, h.v * 1.5), h.pan);
+              A.thud(Math.min(0.22, h.v * 0.45));
             }
           }
           me.lastStep = step;
           me.gruntT -= dt;
-          if (me.gruntT <= 0) { me.gruntT = me.state === 'chase' ? 1.6 : 4 + Math.random() * 6; grunt(L.hear(me.pos)); }
+          if (me.gruntT <= 0) { me.gruntT = me.state === 'chase' ? 1.8 : 7 + Math.random() * 8; grunt(L.hear(me.pos)); }
         },
       };
       return me;

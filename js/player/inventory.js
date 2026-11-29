@@ -79,7 +79,7 @@
       }),
     },
     fuse: {
-      name: 'Fuse', w: 1, h: 1, desc: 'A heavy old ceramic fuse. The fuse box in the basement needs four of these.',
+      name: 'Fuse', w: 1, h: 1, desc: 'A heavy old ceramic fuse. The fuse box in the control room needs four of these.',
       art: () => art(1, 1, (x, W, H) => {
         x.fillStyle = '#d8d0b8'; x.fillRect(W * 0.28, H * 0.3, W * 0.44, H * 0.4);
         x.fillStyle = '#c8a050'; x.fillRect(W * 0.16, H * 0.33, W * 0.12, H * 0.34); x.fillRect(W * 0.72, H * 0.33, W * 0.12, H * 0.34);
@@ -88,13 +88,24 @@
       }),
     },
     key: {
-      name: 'Basement Key', w: 1, h: 1, desc: 'A brass key with a red tag. Someone wrote "CELLAR" on it in shaky handwriting.',
+      name: 'Back Rooms Key', w: 1, h: 1, desc: 'A brass key with a red tag. Someone wrote "BACK ROOMS - KEEP LOCKED" on it in shaky handwriting.',
       art: () => art(1, 1, (x, W, H) => {
         x.strokeStyle = '#c89a40'; x.lineWidth = 7;
         x.beginPath(); x.arc(W * 0.3, H * 0.5, W * 0.13, 0, 6.3); x.stroke();
         x.fillStyle = '#c89a40'; x.fillRect(W * 0.42, H * 0.47, W * 0.42, H * 0.07);
         x.fillRect(W * 0.7, H * 0.52, W * 0.06, H * 0.13); x.fillRect(W * 0.6, H * 0.52, W * 0.05, H * 0.1);
         x.fillStyle = '#b02020'; x.fillRect(W * 0.12, H * 0.66, W * 0.2, H * 0.14);
+      }),
+    },
+    garageKey: {
+      name: 'Garage Key', w: 1, h: 1, desc: 'A heavy steel key on a yellow plastic tag that says GARAGE. It smells of motor oil.',
+      art: () => art(1, 1, (x, W, H) => {
+        x.strokeStyle = '#a8acb0'; x.lineWidth = 8;
+        x.beginPath(); x.arc(W * 0.32, H * 0.5, W * 0.14, 0, 6.3); x.stroke();
+        x.fillStyle = '#a8acb0'; x.fillRect(W * 0.45, H * 0.46, W * 0.4, H * 0.08);
+        x.fillRect(W * 0.66, H * 0.53, W * 0.07, H * 0.14); x.fillRect(W * 0.76, H * 0.53, W * 0.06, H * 0.1);
+        x.fillStyle = '#d8b020'; x.beginPath(); x.moveTo(W * 0.08, H * 0.68); x.lineTo(W * 0.38, H * 0.68); x.lineTo(W * 0.32, H * 0.86); x.lineTo(W * 0.08, H * 0.86); x.fill();
+        x.fillStyle = '#222'; x.font = 'bold ' + Math.round(H * 0.1) + 'px sans-serif'; x.fillText('GAR', W * 0.1, H * 0.81);
       }),
     },
     teddy: {

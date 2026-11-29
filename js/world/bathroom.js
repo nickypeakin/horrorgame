@@ -109,7 +109,7 @@
       decal(0.5, 0.35, -0.6, 0.004, -0.1, -Math.PI / 2, 0);
       K.cyl(scene, 0.03, 0.03, 0.005, K.basic(0x080808), -1.22, 0.142, -1.17, 10);
       const spout = K.cyl(scene, 0.022, 0.025, 0.16, chrome, -1.22, 0.74, -1.32, 8); spout.rotation.x = Math.PI / 2;
-      [-1.36, -1.08].forEach((x) => { K.cyl(scene, 0.03, 0.03, 0.05, chrome, x, 0.8, -1.38, 8).rotation.x = Math.PI / 2; K.box(scene, 0.08, 0.015, 0.015, chrome, x, 0.8, -1.35); });
+      [-1.36, -1.08].forEach((x) => { K.cyl(scene, 0.03, 0.03, 0.05, chrome, x, 0.8, -1.38, 8).rotation.x = Math.PI / 2; K.rbox(scene, 0.08, 0.015, 0.015, chrome, x, 0.8, -1.35); });
       // shower curtain + rod
       const rod = K.cyl(scene, 0.012, 0.012, Z1 - 0.9 - Z0 + 0.5, chrome, -0.9, 2.02, (Z0 + 0.5) / 2, 8);
       rod.rotation.x = Math.PI / 2;
@@ -141,7 +141,7 @@
       const seat = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.03, 6, 16), K.lam(0xbab49e));
       seat.rotation.x = Math.PI / 2; seat.scale.y = 1.28; seat.position.set(0.95, 0.41, -0.93); toilet.add(seat);
       K.cyl(toilet, 0.13, 0.13, 0.005, K.lam(0x3a2c15), 0.95, 0.36, -0.93, 12).scale.z = 1.25;
-      const lid = K.box(toilet, 0.36, 0.42, 0.03, K.lam(0xbab49e), 0.95, 0.63, -1.17);
+      const lid = K.rbox(toilet, 0.36, 0.42, 0.03, K.lam(0xbab49e), 0.95, 0.63, -1.17);
       lid.rotation.x = -0.12;
 
       // ---- radiator under the window ----
@@ -157,7 +157,7 @@
       const boardMat = K.lam(0x8a7458, { map: T.planks() });
       const boards = [];
       [1.57, 1.72, 1.86, 2.03].forEach((y, i) => {
-        const b = K.box(scene, 0.92, 0.12, 0.03, boardMat, -0.2, y, Z0 + 0.06);
+        const b = K.rbox(scene, 0.92, 0.12, 0.03, boardMat, -0.2, y, Z0 + 0.06);
         b.rotation.z = (i % 2 ? -1 : 1) * 0.03;
         boards.push(b);
       });
@@ -177,10 +177,10 @@
       doorPivot.position.set(1.0, 0, Z1 - 0.03);
       scene.add(doorPivot);
       const doorMat = K.lam(0x7a6450, { map: T.wood() });
-      const door = K.box(doorPivot, 0.8, 2.03, 0.045, doorMat, -0.4, 1.015, 0);
+      const door = K.rbox(doorPivot, 0.8, 2.03, 0.045, doorMat, -0.4, 1.015, 0);
       const knob = K.sphere(doorPivot, 0.03, K.phong(0x8a7a4a, { shininess: 70 }), -0.72, 0.95, -0.05, 10, 8);
-      K.box(doorPivot, 0.05, 0.14, 0.01, K.phong(0x6a5a3a), -0.72, 0.92, -0.027);
-      K.box(doorPivot, 0.008, 0.02, 0.012, K.basic(0x000000), -0.72, 0.88, -0.032);
+      K.rbox(doorPivot, 0.05, 0.14, 0.01, K.phong(0x6a5a3a), -0.72, 0.92, -0.027);
+      K.rbox(doorPivot, 0.008, 0.02, 0.012, K.basic(0x000000), -0.72, 0.88, -0.032);
       K.boxMM(scene, 0.12, 0, Z1 - 0.06, 0.2, 2.13, Z1, trimDark);
       K.boxMM(scene, 1.0, 0, Z1 - 0.06, 1.08, 2.13, Z1, trimDark);
       K.boxMM(scene, 0.12, 2.05, Z1 - 0.06, 1.08, 2.13, Z1, trimDark);
@@ -197,12 +197,12 @@
       bucket.rotation.z = 0.02;
       K.cyl(scene, 0.12, 0.12, 0.005, K.lam(0x2a2215), 0.45, 0.26, -1.15, 12);
       for (let i = 0; i < 6; i++) {
-        const f = K.box(scene, 0.06 + Math.random() * 0.05, 0.008, 0.05, K.lam(0xbfbfae), 0.2 + Math.random() * 0.9, 0.004, 0.6 + Math.random() * 0.6);
+        const f = K.rbox(scene, 0.06 + Math.random() * 0.05, 0.008, 0.05, K.lam(0xbfbfae), 0.2 + Math.random() * 0.9, 0.004, 0.6 + Math.random() * 0.6);
         f.rotation.y = Math.random() * 3;
       }
       // towel rail + grimy towel
       K.cyl(scene, 0.01, 0.01, 0.6, chrome, 1.58, 1.15, 0.65, 6).rotation.x = Math.PI / 2;
-      const towel = K.box(scene, 0.02, 0.55, 0.42, K.lam(0x6c7a6e, { map: T.cloth('#9a9480', 13) }), 1.575, 0.9, 0.65);
+      const towel = K.rbox(scene, 0.02, 0.55, 0.42, K.lam(0x6c7a6e, { map: T.cloth('#9a9480', 13) }), 1.575, 0.9, 0.65);
       towel.rotation.x = 0.03;
       decal(0.25, 0.25, 0.7, 0.004, 0.95, -Math.PI / 2, 0);
 
@@ -246,13 +246,13 @@
       const trayItems = new THREE.Group(); tray.add(trayItems);
       const steel = K.phong(0xc8ccd0, { shininess: 100, specular: 0xffffff });
       [[-0.12, -0.05, 0.3], [-0.05, 0.06, -0.2], [0.04, -0.02, 0.1]].forEach(([x, z, r]) => {
-        const it = K.box(trayItems, 0.16, 0.006, 0.012, steel, x, 0.925, z); it.rotation.y = r;
+        const it = K.rbox(trayItems, 0.16, 0.006, 0.012, steel, x, 0.925, z); it.rotation.y = r;
       });
       const syr = K.cyl(trayItems, 0.008, 0.008, 0.1, K.phong(0xe0e6ea, { transparent: true, opacity: 0.6 }), 0.12, 0.93, 0.06, 6);
       syr.rotation.z = Math.PI / 2;
       const gauzeMat = K.lam(0xd8d0c0, { map: T.apron() });
-      [[0.1, -0.08], [0.15, 0.0]].forEach(([x, z]) => K.box(tray, 0.07, 0.02, 0.06, gauzeMat, x, 0.93, z));
-      const scalpel = K.box(surgery, 0.11, 0.004, 0.012, steel, 0, 0, 0);
+      [[0.1, -0.08], [0.15, 0.0]].forEach(([x, z]) => K.rbox(tray, 0.07, 0.02, 0.06, gauzeMat, x, 0.93, z));
+      const scalpel = K.rbox(surgery, 0.11, 0.004, 0.012, steel, 0, 0, 0);
       scalpel.visible = false;
 
       // heart monitor on a cart
@@ -263,7 +263,7 @@
       const monCanvas = document.createElement('canvas'); monCanvas.width = 256; monCanvas.height = 160;
       const monTex = new THREE.CanvasTexture(monCanvas);
       const monitor = new THREE.Group(); monitor.position.set(0, 0.92, 0); monitor.rotation.y = -Math.PI / 2 - 0.35; cart.add(monitor);
-      K.box(monitor, 0.34, 0.26, 0.18, K.lam(0xa9aca6), 0, 0, 0);
+      K.rbox(monitor, 0.34, 0.26, 0.18, K.lam(0xa9aca6), 0, 0, 0);
       K.plane(monitor, 0.28, 0.19, K.basic(0xffffff, { map: monTex }), 0, 0.01, -0.091).rotation.y = Math.PI;
       const monGlow = K.glow(monitor, 0x40ff90, 0.6, 0, 0, -0.12, 0.25);
 
@@ -284,7 +284,7 @@
         scene.add(g);
         build(g);
         const glint = K.glow(g, 0xfff2d0, 0.16, 0, 0.03, 0, 0);
-        const hit = K.box(g, 0.34, 0.14, 0.34, K.basic(0xffffff), 0, 0.05, 0);
+        const hit = K.rbox(g, 0.34, 0.14, 0.34, K.basic(0xffffff), 0, 0.05, 0);
         hit.visible = false;
         const it = { name: id, label, pickup: id, meshes: [hit], group: g, glint, taken: false };
         pickups.push(it);
@@ -293,18 +293,18 @@
       const dull = K.phong(0x9aa0a4, { shininess: 60, specular: 0x888888 });
       pickup('fork', 'Bent Fork', 0.52, -0.55, (g) => {
         g.rotation.y = 0.9;
-        K.box(g, 0.014, 0.004, 0.12, dull, 0, 0.003, 0.05);
-        K.box(g, 0.03, 0.004, 0.03, dull, 0, 0.003, -0.025);
+        K.rbox(g, 0.014, 0.004, 0.12, dull, 0, 0.003, 0.05);
+        K.rbox(g, 0.03, 0.004, 0.03, dull, 0, 0.003, -0.025);
         [-0.011, -0.004, 0.004, 0.011].forEach((x, i) => {
-          const t = K.box(g, 0.0035, 0.004, 0.045, dull, x, 0.004, -0.06);
+          const t = K.rbox(g, 0.0035, 0.004, 0.045, dull, x, 0.004, -0.06);
           t.rotation.y = i === 1 ? 0.3 : i === 3 ? -0.2 : 0;
         });
       });
       pickup('scrap', 'Scrap Metal', -0.12, -1.1, (g) => {
         g.rotation.y = -0.25;
         const rust = K.lam(0x7a5a46, { map: T.metal() });
-        K.box(g, 0.2, 0.004, 0.035, rust, 0, 0.003, 0);
-        const bent = K.box(g, 0.07, 0.004, 0.032, rust, 0.125, 0.012, 0.004);
+        K.rbox(g, 0.2, 0.004, 0.035, rust, 0, 0.003, 0);
+        const bent = K.rbox(g, 0.07, 0.004, 0.032, rust, 0.125, 0.012, 0.004);
         bent.rotation.z = 0.25;
       });
 

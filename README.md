@@ -21,23 +21,27 @@ A first-person horror game in the style of the old survival-horror classics, mad
    - **Full body.** Look down to see your chest with the locked port, the tube, your arm on the pole and your legs. Your legs walk when you move.
    - **Examine things** with <kbd>E</kbd>: the window, the mirror, the sink, the toilet, the tub, the tray, the IV bag and the port in your own chest.
    - Find the **Bent Fork** and **Scrap Metal**, **Combine** them in the inventory into a **lockpick**, then **hold E** on the door to pick the lock.
-4. **The house** (Granny's house, three floors, 19 rooms). Opening the bathroom door wakes up the kidnapper.
+4. **The house** (Granny's house, two floors, 21 rooms plus a balcony). Opening the bathroom door wakes up the kidnapper.
 
    | Floor | Rooms |
    |---|---|
-   | Upstairs | Bathroom, Upstairs Hall, Granny's Bedroom, Nursery, Camera Room (locked), Landing, Study |
-   | Ground | Foyer (the front door is chained shut), Living Room, Dining Room, Kitchen, Back Hall, Laundry, Sewing Room |
-   | Basement (locked, needs the Basement Key) | Corridor, Morgue, Control Room (locked), Boiler Room, Holding Cells |
+   | Upstairs | Bathroom, Upstairs Hall, Granny's Bedroom, Nursery, Camera Room (locked), Landing, Study, Guest Bedroom, **Balcony** (outside), **Library** |
+   | Ground | Foyer (the front door is chained shut), Living Room, Dining Room, Kitchen, **Garage** (locked), Back Hall, Laundry, Sewing Room |
+   | Back rooms (ground floor, behind a heavy locked door) | Holding Cells, Morgue, Control Room (locked) |
 
-   - **Open things:** doors, drawers, cupboards, the fridge, the toy chest, glass cabinets and the morgue's body drawers. Some are locked and need a lockpick (each one snaps after one use) or a key.
-   - **Collect things:** Mineral Water (drink it to get your breath back), Lockpicks, 4 Fuses, the Basement Key, a Bandage, plus collectibles: a one-eyed Teddy Bear (takes 2 x 2 squares!), a Pocket Watch and a Cassette Tape. Items glint so you can spot them.
-   - **Notes** tell the story (Granny's diary, the donor list, the Doctor's notes, an autopsy log and a warning about the pig man). Reread them from the inventory.
-   - **Dead bodies:** Granny in her bed, a man slumped in the armchair by the fireplace, one laid out on the dining table like dinner, one facing the corner in the sewing room, covered bodies and drawers in the morgue, and one curled up in a cage.
-   - **Camera Room:** six monitors show live feeds. Press E at the desk to watch any of 8 cameras full screen (A/D to switch) and see where the pig man is.
+   - **The balcony:** a door in the guest bedroom leads outside onto a covered balcony along the front of the house. Walk across it (the yard, the pine trees and the driveway are below you) and go back in through the far door into the **Library**. The library's inside door was nailed shut, so the balcony is the only way in. The kidnapper can follow you out there.
+   - **The garage:** the door from the kitchen needs the **Garage Key**, which hangs in a key box on the wall of the Camera Room. Inside are the kidnappers' white van, a workbench, a chest freezer and more.
+   - **Open things:** doors, drawers, cupboards, the fridge, the toy chest, glass cabinets, the key box, the chest freezer and the morgue's body drawers. Some are locked and need a lockpick (each one snaps after one use) or a key.
+   - **Collect things:** Mineral Water (drink it to get your breath back), Lockpicks, 4 Fuses, the Back Rooms Key, the Garage Key, Bandages, plus collectibles: a one-eyed Teddy Bear (takes 2 x 2 squares!), a Pocket Watch and a Cassette Tape. Items glint so you can spot them.
+   - **Fuses** are in the nursery toy chest, on the library table, in the garage freezer and in one of the morgue's body drawers.
+   - **Notes** tell the story (Granny's diary, the donor list, the Doctor's notes, an autopsy log, a warning about the pig man, a note about the library and one about the van). Reread them from the inventory.
+   - **Dead bodies:** Granny in her bed, a covered body in the guest bed, a man slumped in the armchair by the fireplace, one laid out on the dining table like dinner, one facing the corner in the sewing room, one on the library floor under a fallen ladder, covered bodies and drawers in the morgue, and one curled up in a cage.
+   - **Camera Room:** six monitors show live feeds. Press E at the desk to watch any of 11 cameras full screen (A/D to switch), including the garage, the balcony and the library, and see where the pig man is.
    - **Fuse box** in the Control Room: collect all 4 fuses and put them in. What the power unlocks is still to be decided.
-   - **The kidnapper in the pig mask** walks the house. He hears hurrying, slamming doors and the squeaky IV wheels, chases you if he sees you, and opens doors as he goes. Break line of sight or **hide in the wardrobe** in Granny's room. If he catches you, he drags you back to the bathroom. You keep your items.
+   - **The kidnapper in the pig mask** walks the house. He hears hurrying, slamming doors and the squeaky IV wheels, chases you if he sees you, and opens doors as he goes. Break line of sight or **hide in a wardrobe** (Granny's room or the guest room). If he catches you, he drags you back to the bathroom. You keep your items.
+   - **Sound:** you only hear his footsteps when he's fairly close, and walls, closed doors and floors muffle him. Your heartbeat only starts when he's near or chasing you, and you only breathe hard when you're tired.
    - **Stamina:** hurrying (Shift) tires you out. Crouching is slow but quiet.
-5. **Characters** are built from smooth, rounded shapes: curved bodies, tapered arms and legs, hands, shoes, noses and ears.
+5. **Smooth, not blocky:** characters are built from curved shapes (bodies, tapered arms and legs, hands, shoes, noses and ears), and furniture, doors, stairs and props have rounded edges.
 6. **Old-film look:** colour fringing toward the edges of the screen and a faded colour grade (Settings > Graphics > Lens Effects).
 
 ## Settings
@@ -84,9 +88,10 @@ js/lib/three.min.js   three.js r149 (3D engine), included so it works offline
 js/core/              util, settings menu, Web Audio sound, canvas textures, screen FX, input
 js/world/             the sets: street, forest + house, van interior, bathroom, the van,
                       the IV stand + tube, the characters (you, two kidnappers, the Doctor, the pig man)
-js/world/house.js     the whole house: room layout, doors, stairs, furniture, items, notes, bodies, cameras
+js/world/house.js     the whole house: room layout, doors, stairs, furniture, items, notes, bodies, cameras,
+                      plus the outside (walls, roofs, balcony, yard, trees) seen from the balcony
 js/world/level.js     doors/drawers/pickups, floors and stairs, collisions, room lights, the path map
-js/world/furniture.js beds, dressers, wardrobes, fireplace, kitchen, morgue drawers, fuse box, cages...
+js/world/furniture.js beds, dressers, wardrobes, fireplace, kitchen, garage, morgue drawers, fuse box, cages...
 js/ai/pigman.js       the pig-mask kidnapper: patrol, hearing, sight, chase, catching you
 js/core/post.js       the lens / colour-grade screen effect
 js/player/player.js   first-person controller, visible body, IV-stand following, examine
@@ -98,6 +103,10 @@ js/main.js            game states, menus, main loop
 The cutscene is a list of **acts**, each made of timed **shots**. To change a line of dialogue, find it in `js/cutscene/intro.js`. Each `line('doctor', '...', seconds)` is one subtitle.
 
 While testing, the browser console has shortcuts: `Game.debug.jump('D2')` jumps to a shot, `Game.debug.skip()` goes straight to gameplay, and `Game.debug.shots()` lists every shot.
+
+## Changing the layout
+
+Every room is one line in the `ROOMS` list at the top of `js/world/house.js`: its floor, its rectangle `[x0, z0, x1, z1]` in metres, its wallpaper and floor, and the spots the kidnapper walks between. Doors are in the `DOORS` list just below it. Rooms that share a wall leave a 0.2 m gap between them, and a door sits in that gap.
 
 ## Ideas for the next parts
 

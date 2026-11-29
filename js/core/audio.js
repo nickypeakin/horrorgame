@@ -516,7 +516,7 @@
     }
     if (st.creaks.on) {
       st.creaks.acc -= dt;
-      if (st.creaks.acc <= 0) { S.creak(0.12 + Math.random() * 0.1, 0.8 + Math.random()); st.creaks.acc = 8 + Math.random() * 14; }
+      if (st.creaks.acc <= 0) { S.creak(0.05 + Math.random() * 0.06, 0.8 + Math.random()); st.creaks.acc = 12 + Math.random() * 18; }
     }
   };
 
