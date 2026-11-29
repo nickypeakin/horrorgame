@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Donor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Oswald:wght@300;400;500&family=Special+Elite&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="view"></canvas>
+
+  <!-- screen effects (bottom to top) -->
+  <div id="fx-vignette" class="layer"></div>
+  <div id="fx-grain-wrap" class="layer"><div id="fx-grain"></div></div>
+  <div id="fx-red" class="layer"></div>
+  <div id="fx-bag" class="layer"></div>
+  <div id="fx-white" class="layer"></div>
+  <div id="fx-lids" class="layer"><div class="lid top"></div><div class="lid bottom"></div></div>
+  <div id="fx-fade" class="layer"></div>
+  <div id="letterbox" class="layer"><div class="bar top"></div><div class="bar bottom"></div></div>
+
+  <div id="chapter" class="layer"><div class="chapter-main"></div><div class="chapter-sub"></div></div>
+  <div id="title-card" class="layer"><h1>The Donor</h1><p>Prologue</p></div>
+  <div id="subtitle"><span class="speaker"></span><span class="line"></span></div>
+
+  <div id="hud" class="layer">
+    <div id="crosshair"></div>
+    <div id="prompt"></div>
+    <div id="objective"><span class="label">Objective</span><span class="text"></span></div>
+    <div id="hint"></div>
+    <div id="message"></div>
+  </div>
+  <div id="fps" hidden></div>
+  <div id="skip"><span>Hold <kbd>Space</kbd> to skip</span><div class="skip-bar"><div class="skip-fill"></div></div></div>
+
+  <!-- menus -->
+  <section id="loading" class="screen">
+    <p>Building the house&hellip;</p>
+  </section>
+
+  <section id="splash" class="screen" hidden>
+    <div class="splash-inner">
+      <p class="eyebrow">A horror story in one room</p>
+      <h1 class="logo small">The Donor</h1>
+      <button type="button" class="menu-item" id="btn-begin">Click to begin</button>
+      <p class="warn">Best played with headphones. Contains kidnapping, surgery and blood (not shown up close).</p>
+    </div>
+  </section>
+
+  <section id="title-screen" class="screen" hidden>
+    <div class="title-inner">
+      <h1 class="logo">The Donor</h1>
+      <p class="tagline">They took something from you. Get out before they come back for the rest.</p>
+      <nav class="menu" aria-label="Main menu">
+        <button type="button" class="menu-item" id="btn-new">New Game</button>
+        <button type="button" class="menu-item" id="btn-settings">Settings</button>
+        <button type="button" class="menu-item" id="btn-controls">Controls</button>
+        <button type="button" class="menu-item" id="btn-full">Fullscreen</button>
+      </nav>
+    </div>
+    <p class="build">Prologue build &middot; v0.1</p>
+  </section>
+
+  <section id="pause-screen" class="screen dim" hidden>
+    <div class="title-inner">
+      <h2 class="screen-title">Paused</h2>
+      <nav class="menu" aria-label="Pause menu">
+        <button type="button" class="menu-item" id="btn-resume">Resume</button>
+        <button type="button" class="menu-item" id="btn-skip">Skip Cutscene</button>
+        <button type="button" class="menu-item" id="btn-psettings">Settings</button>
+        <button type="button" class="menu-item" id="btn-pcontrols">Controls</button>
+        <button type="button" class="menu-item" id="btn-quit">Quit to Title</button>
+      </nav>
+    </div>
+  </section>
+
+  <section id="settings-screen" class="screen dim" hidden>
+    <div class="panel">
+      <header class="panel-head">
+        <h2 class="screen-title">Settings</h2>
+        <div class="panel-actions">
+          <button type="button" class="ghost" id="btn-reset">Reset to defaults</button>
+          <button type="button" class="ghost strong" data-back>Back</button>
+        </div>
+      </header>
+      <div id="settings-list" class="panel-body"></div>
+    </div>
+  </section>
+
+  <section id="controls-screen" class="screen dim" hidden>
+    <div class="panel narrow">
+      <header class="panel-head">
+        <h2 class="screen-title">Controls</h2>
+        <div class="panel-actions"><button type="button" class="ghost strong" data-back>Back</button></div>
+      </header>
+      <dl class="keys panel-body">
+        <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Walk (you drag the IV stand with you)</dd>
+        <dt><kbd>Mouse</kbd></dt><dd>Look around. Look down to see your body and the tube.</dd>
+        <dt><kbd>&larr;</kbd><kbd>&uarr;</kbd><kbd>&rarr;</kbd><kbd>&darr;</kbd></dt><dd>Look with the keyboard (good for trackpads)</dd>
+        <dt><kbd>E</kbd> or <kbd>F</kbd></dt><dd>Examine what you are looking at</dd>
+        <dt><kbd>C</kbd></dt><dd>Crouch (hold)</dd>
+        <dt><kbd>Shift</kbd></dt><dd>Hurry (hold)</dd>
+        <dt><kbd>Esc</kbd> or <kbd>P</kbd></dt><dd>Pause</dd>
+        <dt><kbd>Space</kbd></dt><dd>Hold during a cutscene to skip it</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section id="click-to-play" class="screen" hidden>
+    <div class="splash-inner">
+      <p class="click-big">Click to take control</p>
+      <p class="warn">Your mouse will be captured so you can look around. Press <kbd>Esc</kbd> to get it back.</p>
+    </div>
+  </section>
+</div>
+
+<script src="js/lib/three.min.js"></script>
+<script src="js/core/util.js"></script>
+<script src="js/core/settings.js"></script>
+<script src="js/core/audio.js"></script>
+<script src="js/core/textures.js"></script>
+<script src="js/core/fx.js"></script>
+<script src="js/core/input.js"></script>
+<script src="js/world/kit.js"></script>
+<script src="js/world/characters.js"></script>
+<script src="js/world/van.js"></script>
+<script src="js/world/ivstand.js"></script>
+<script src="js/world/street.js"></script>
+<script src="js/world/forest.js"></script>
+<script src="js/world/vaninterior.js"></script>
+<script src="js/world/bathroom.js"></script>
+<script src="js/player/player.js"></script>
+<script src="js/cutscene/director.js"></script>
+<script src="js/cutscene/intro.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
