@@ -34,6 +34,7 @@
     <div id="hint"></div>
     <div id="message"></div>
     <div id="stamina"><div class="fill"></div></div>
+    <div id="battery"><span>Light</span><div class="bar"><div class="fill"></div></div></div>
     <div id="pick"><span>Picking the lock&hellip; keep holding <kbd>E</kbd></span><div class="bar"><div class="fill"></div></div></div>
     <div id="hidden-tag">Hidden</div>
   </div>
@@ -63,6 +64,7 @@
       <h1 class="logo">The Donor</h1>
       <p class="tagline">They took something from you. Get out before they come back for the rest.</p>
       <nav class="menu" aria-label="Main menu">
+        <button type="button" class="menu-item" id="btn-continue" hidden>Continue</button>
         <button type="button" class="menu-item" id="btn-new">New Game</button>
         <button type="button" class="menu-item" id="btn-settings">Settings</button>
         <button type="button" class="menu-item" id="btn-controls">Controls</button>
@@ -111,6 +113,8 @@
         <dt><kbd>E</kbd> or <kbd>F</kbd></dt><dd>Examine or pick up what you are looking at</dd>
         <dt><kbd>I</kbd> or <kbd>Tab</kbd></dt><dd>Open your inventory (bigger things take more space)</dd>
         <dt><kbd>E</kbd> (hold)</dt><dd>Pick a lock (needs a lockpick)</dd>
+        <dt><kbd>L</kbd></dt><dd>Flashlight on / off (once you find one). He can see the light from further away</dd>
+        <dt><kbd>M</kbd></dt><dd>Look at the house map (once you find it)</dd>
         <dt><kbd>C</kbd></dt><dd>Crouch (hold). Quieter, and harder for him to spot you</dd>
         <dt><kbd>Shift</kbd></dt><dd>Hurry (hold). Loud, and it tires you out</dd>
         <dt><kbd>Esc</kbd> or <kbd>P</kbd></dt><dd>Pause</dd>
@@ -164,6 +168,13 @@
     </article>
   </section>
 
+  <section id="map-screen" class="screen dim" hidden>
+    <div class="map-wrap">
+      <canvas id="map-canvas" width="1200" height="700" aria-label="Map of the house"></canvas>
+      <div class="map-bar"><span class="inv-keys"><kbd>M</kbd> or <kbd>Esc</kbd> to put it away</span><button type="button" class="ghost strong" id="btn-map-close">Put it away</button></div>
+    </div>
+  </section>
+
   <section id="click-to-play" class="screen" hidden>
     <div class="splash-inner">
       <p class="click-big">Click to take control</p>
@@ -192,6 +203,8 @@
 <script src="js/world/bathroom.js"></script>
 <script src="js/player/player.js"></script>
 <script src="js/player/inventory.js"></script>
+<script src="js/player/flashlight.js"></script>
+<script src="js/ui/map.js"></script>
 <script src="js/world/level.js"></script>
 <script src="js/world/furniture.js"></script>
 <script src="js/world/house.js"></script>

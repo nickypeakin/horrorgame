@@ -42,6 +42,20 @@
       K.rbox(g, 0.01, 0.007, 0.018, steel, 0.03, 0.006, 0.012); K.rbox(g, 0.01, 0.007, 0.012, steel, 0.015, 0.006, 0.009);
       const tag = K.rbox(g, 0.05, 0.005, 0.03, K.lam(0xd8b020), -0.09, 0.004, 0.012); tag.rotation.y = 0.3;
     },
+    map(g) {
+      const paper = K.lam(0xd8ceb0, { map: G.Tex.paper() });
+      const a = K.box(g, 0.2, 0.006, 0.15, paper, 0, 0.004, 0); a.rotation.y = 0.2;
+      const b = K.box(g, 0.2, 0.006, 0.15, paper, 0.01, 0.01, 0.005); b.rotation.set(0.04, 0.15, 0.02);
+    },
+    flashlight(g) {
+      const body = K.cyl(g, 0.02, 0.018, 0.17, K.phong(0x2a2a2c, { shininess: 70 }), 0, 0.022, 0, 10); body.rotation.z = Math.PI / 2;
+      const head = K.cyl(g, 0.03, 0.022, 0.05, K.phong(0x6a6e72, { shininess: 90 }), 0.105, 0.03, 0, 12); head.rotation.z = Math.PI / 2;
+      const lens = K.cyl(g, 0.026, 0.026, 0.004, K.basic(0xe8e0c0), 0.132, 0.03, 0, 12); lens.rotation.z = Math.PI / 2;
+    },
+    battery(g) {
+      const c = K.cyl(g, 0.017, 0.017, 0.06, K.lam(0x1c1c1c), 0, 0.017, 0, 10); c.rotation.z = Math.PI / 2;
+      const t = K.cyl(g, 0.0172, 0.0172, 0.02, K.lam(0xc89a2a), 0.02, 0.017, 0, 10); t.rotation.z = Math.PI / 2;
+    },
     teddy(g) {
       const fur = K.lam(0x7a5434, { map: G.Tex.cloth('#a07850', 21) });
       const b = K.sphere(g, 0.07, fur, 0, 0.07, 0, 10, 8); b.scale.set(1, 1.15, 0.85);
@@ -399,6 +413,7 @@
       return { v, pan: -Math.sin(ang) * 0.8 };
     };
     L.sound3d = function (p, kind) {
+      if (L.loading) return;
       const h = L.hear(p);
       if (h.v < 0.02) return;
       if (kind === 'creak') A.creak(0.28 * h.v, 0.8 + Math.random() * 0.5);

@@ -14,6 +14,16 @@
     A.noise({ filter: 'bandpass', freq: 300, Q: 3, vol: 0.45 * v, attack: 0.02, hold: 0.1, release: 0.1, when: 0.22, pan: h.pan });
     A.tone({ freq: 95, freqEnd: 70, glide: 0.4, type: 'sawtooth', vol: 0.14 * v, attack: 0.04, hold: 0.25, release: 0.15, filter: 'lowpass', ff: 500, when: 0.45, pan: h.pan });
   }
+  // slow, wet breathing through the mask: you hear it when he's close (like the note says)
+  function breathe(h, inhale, hard) {
+    if (h.v < 0.06) return;
+    const v = Math.min(0.32, h.v * 0.5) * (hard ? 1.3 : 1);
+    if (inhale) A.noise({ brown: true, filter: 'bandpass', freq: 520, freqEnd: 760, glide: 0.8, Q: 2.2, vol: v * 0.7, attack: 0.35, hold: 0.25, release: 0.4, pan: h.pan });
+    else {
+      A.noise({ brown: true, filter: 'bandpass', freq: 420, freqEnd: 300, glide: 0.9, Q: 1.8, vol: v, attack: 0.08, hold: 0.35, release: 0.55, pan: h.pan });
+      A.tone({ freq: 70, freqEnd: 58, glide: 0.8, type: 'sawtooth', vol: v * 0.08, attack: 0.1, hold: 0.3, release: 0.4, filter: 'lowpass', ff: 300, pan: h.pan });
+    }
+  }
   function squeal() {
     A.tone({ freq: 700, freqEnd: 1500, glide: 0.35, type: 'sawtooth', vol: 0.12, attack: 0.02, hold: 0.35, release: 0.2, filter: 'bandpass', ff: 1400, Q: 2 });
     A.noise({ filter: 'bandpass', freq: 1800, Q: 2, vol: 0.25, attack: 0.02, hold: 0.3, release: 0.25 });
@@ -31,7 +41,7 @@
       const S = G.Settings;
       const me = {
         ch, state: 'dormant', pos: new V3(), yaw: 0, path: [], target: null, wait: 0, phase: 0, speed: 0,
-        lastSeen: new V3(), lostTimer: 0, seeTimer: 0, noiseT: 0, gruntT: 4, repath: 0, lastStep: 0, seenHide: null, sawYou: 0,
+        lastSeen: new V3(), lostTimer: 0, seeTimer: 0, noiseT: 0, gruntT: 4, repath: 0, lastStep: 0, seenHide: null, sawYou: 0, breathT: 1, inhale: true,
         caughtCb: null, spawnNode: null, enabled: true,
 
         place(p, yaw) {
@@ -60,7 +70,7 @@
           const p = pl.pos;
           if (Math.abs(p.y - me.pos.y) > 1.3) return false;
           const d = Math.hypot(p.x - me.pos.x, p.z - me.pos.z);
-          const range = (pl.crouch > 0.5 ? 6 : 10) * me.mult();
+          const range = ((pl.crouch > 0.5 ? 6 : 10) + (pl.lightOn ? 5 : 0)) * me.mult(); // your flashlight gives you away
           if (d > range) return false;
           const ang = Math.atan2(-(p.x - me.pos.x), -(p.z - me.pos.z));
           const facing = Math.abs(U.wrap(ang - me.yaw)) < 1.05;
@@ -174,6 +184,13 @@
             }
           }
           me.lastStep = step;
+          me.breathT -= dt;
+          if (me.breathT <= 0) {
+            const hard = me.state === 'chase';
+            breathe(L.hear(me.pos), me.inhale, hard);
+            me.breathT = me.inhale ? (hard ? 0.55 : 1.1) : (hard ? 0.7 : 1.6 + Math.random() * 0.6);
+            me.inhale = !me.inhale;
+          }
           me.gruntT -= dt;
           if (me.gruntT <= 0) { me.gruntT = me.state === 'chase' ? 1.8 : 7 + Math.random() * 8; grunt(L.hear(me.pos)); }
         },

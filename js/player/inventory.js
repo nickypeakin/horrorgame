@@ -108,6 +108,39 @@
         x.fillStyle = '#222'; x.font = 'bold ' + Math.round(H * 0.1) + 'px sans-serif'; x.fillText('GAR', W * 0.1, H * 0.81);
       }),
     },
+    map: {
+      name: 'House Map', w: 1, h: 1, use: 'Look at it',
+      desc: 'A hand-drawn map of the house in pencil, folded into quarters. Someone marked the rooms. Press M to look at it any time.',
+      art: () => art(1, 1, (x, W, H) => {
+        x.fillStyle = '#d8ceb0'; x.fillRect(W * 0.14, H * 0.18, W * 0.72, H * 0.64);
+        x.strokeStyle = '#6a5a40'; x.lineWidth = 2;
+        x.strokeRect(W * 0.22, H * 0.26, W * 0.24, H * 0.22); x.strokeRect(W * 0.5, H * 0.26, W * 0.28, H * 0.4); x.strokeRect(W * 0.22, H * 0.52, W * 0.24, H * 0.22);
+        x.strokeStyle = 'rgba(0,0,0,0.25)'; x.beginPath(); x.moveTo(W * 0.5, H * 0.18); x.lineTo(W * 0.5, H * 0.82); x.moveTo(W * 0.14, H * 0.5); x.lineTo(W * 0.86, H * 0.5); x.stroke();
+        x.fillStyle = '#9a1a14'; x.beginPath(); x.arc(W * 0.64, H * 0.58, 5, 0, 6.3); x.fill();
+      }),
+    },
+    flashlight: {
+      name: 'Flashlight', w: 2, h: 1,
+      desc: 'A heavy old metal flashlight. Press L to switch it on or off. It lights up dark rooms, but he can see the light from further away.',
+      art: () => art(2, 1, (x, W, H) => {
+        x.fillStyle = metal(x, 0, H * 0.35, 0, H * 0.65);
+        x.fillRect(W * 0.18, H * 0.38, W * 0.5, H * 0.24);
+        x.beginPath(); x.moveTo(W * 0.68, H * 0.38); x.lineTo(W * 0.8, H * 0.28); x.lineTo(W * 0.8, H * 0.72); x.lineTo(W * 0.68, H * 0.62); x.closePath(); x.fill();
+        x.fillStyle = '#fff2c8'; x.fillRect(W * 0.8, H * 0.29, W * 0.02, H * 0.42);
+        x.fillStyle = '#1c1c1c'; for (let i = 0; i < 5; i++) x.fillRect(W * (0.22 + i * 0.06), H * 0.38, W * 0.015, H * 0.24);
+        x.fillStyle = '#8a1a14'; x.fillRect(W * 0.52, H * 0.33, W * 0.05, H * 0.06);
+      }),
+    },
+    battery: {
+      name: 'Battery', w: 1, h: 1, use: 'Put in flashlight',
+      desc: 'A fat D-cell battery. It should keep the flashlight going for a few more minutes.',
+      art: () => art(1, 1, (x, W, H) => {
+        x.fillStyle = '#c89a2a'; x.fillRect(W * 0.34, H * 0.22, W * 0.32, H * 0.2);
+        x.fillStyle = '#1c1c1c'; x.fillRect(W * 0.34, H * 0.42, W * 0.32, H * 0.38);
+        x.fillStyle = metal(x, W * 0.42, 0, W * 0.58, 0); x.fillRect(W * 0.44, H * 0.16, W * 0.12, H * 0.07);
+        x.fillStyle = '#e8e0c8'; x.font = 'bold ' + Math.round(W * 0.16) + 'px Arial'; x.textAlign = 'center'; x.fillText('D', W / 2, H * 0.68);
+      }),
+    },
     teddy: {
       name: 'Teddy Bear', w: 2, h: 2, desc: 'A child’s teddy bear with one eye missing. Its fur is stiff with something dark. It takes up a lot of room.',
       art: () => art(2, 2, (x, W, H) => {

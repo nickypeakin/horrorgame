@@ -5,7 +5,7 @@
   const U = G.U, S = G.Settings, A = G.Audio, FX = G.FX, I = G.Input;
   const game = { state: 'loading', pausedFrom: null, flags: {}, notes: [] };
   G.game = game;
-  let renderer, camera, scenes, cast, player, director, ctx, house, pig;
+  let renderer, camera, scenes, cast, player, director, ctx, house, pig, flash;
   let activeKey = 'forest';
   let last = 0, simTime = 0, titleT = 0, skipHold = 0, skipShow = 0, fpsAcc = 0, fpsFrames = 0;
   let shadowsOn = false;
@@ -15,11 +15,11 @@
   const $ = (id) => document.getElementById(id);
 
   // ---------- screens ----------
-  const SCREENS = ['loading', 'splash', 'title-screen', 'pause-screen', 'settings-screen', 'controls-screen', 'click-to-play', 'inventory-screen', 'note-screen'];
+  const SCREENS = ['loading', 'splash', 'title-screen', 'pause-screen', 'settings-screen', 'controls-screen', 'click-to-play', 'inventory-screen', 'note-screen', 'map-screen'];
   let backTo = 'title-screen';
   function show(id) {
     SCREENS.forEach((s) => { $(s).hidden = s !== id; });
-    const first = id && $(id).querySelector('button');
+    const first = id && $(id).querySelector('button:not([hidden])');
     if (first && id !== 'click-to-play') setTimeout(() => { try { first.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }, 30);
   }
   function hideAll() { SCREENS.forEach((s) => { $(s).hidden = true; }); }
@@ -65,6 +65,8 @@
     FX.reset();
     FX.hud(false);
     FX.set('fade', 1); FX.to('fade', 0, 2);
+    $('btn-continue').hidden = !readSave();
+    game.confirmNew = false; $('btn-new').textContent = 'New Game';
     show('title-screen');
     if (A.ready) {
       A.loop('wind', 0.3, 2); A.loop('drone', 0.45, 3);
@@ -74,7 +76,8 @@
   function resetWorld() {
     game.flags = { fusesFound: 0, caught: 0 };
     game.notes = [];
-    game.fear = 0; game.wasOutside = undefined;
+    game.fear = 0; game.wasOutside = undefined; game.visited = {}; game.saveT = 0;
+    if (flash) flash.reset();
     G.Inventory.reset();
     scenes.bath.resetPickups();
     house.L.reset();
@@ -93,7 +96,9 @@
   }
   function startPlay() {
     game.state = 'play';
+    game.inPlay = true;
     player.enabled = true;
+    setTimeout(saveGame, 1500);
     FX.to('letterbox', 0, 0.6);
     FX.hud(true);
     FX.skip(false);
@@ -108,6 +113,7 @@
   function pause() {
     if (game.state !== 'cutscene' && game.state !== 'play') return;
     game.pausedFrom = game.state;
+    if (game.state === 'play') saveGame();
     game.state = 'paused';
     I.exitLock();
     A.suspend();
@@ -130,6 +136,8 @@
     setTimeout(() => { if (game.state === 'play' && !I.locked) show('click-to-play'); }, 350);
   }
   function quitToTitle() {
+    if (game.pausedFrom === 'play') { game.state = 'play'; saveGame(); }
+    game.inPlay = false;
     $('app').classList.remove('paused', 'cctv');
     director.stop();
     player.deactivate();
@@ -138,6 +146,103 @@
     A.stopAll(0.6);
     I.exitLock();
     goTitle();
+  }
+
+  // ---------- saving (automatic, in this browser) ----------
+  const SAVE_KEY = 'theDonor.save.v1';
+  // a save only fits the house it was made in (if the house changes, old saves are ignored)
+  const saveSig = () => house.L.interactables.length + ':' + house.L.rooms.length + ':' + house.L.nodes.length;
+  function readSave() {
+    try { const sv = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return sv && sv.sig === saveSig() ? sv : null; } catch (e) { return null; }
+  }
+  function saveGame() {
+    const st = game.state === 'paused' ? game.pausedFrom : game.state;
+    if (!game.inPlay || game.flags.respawning || !['play', 'inventory', 'reading', 'map', 'cctv'].includes(st)) return;
+    const L = house.L, p = player.hidden ? player.hidden.out : player.pos;
+    const sv = {
+      sig: saveSig(), t: Date.now(),
+      inv: G.Inventory.items.map((i) => [i.id, i.x, i.y, i.rot ? 1 : 0]),
+      notes: game.notes, flags: game.flags, visited: game.visited,
+      its: L.interactables.map((it) => [it.open ? 1 : 0, it.locked || 0, it.taken ? 1 : 0, it.count || 0, it.powered ? 1 : 0]),
+      pl: [p.x, player.pos.y, p.z, player.yaw], light: [flash.on ? 1 : 0, Math.round(flash.battery)],
+    };
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(sv)); } catch (e) { /* storage blocked: nothing we can do */ }
+    game.saveT = 0;
+  }
+  function continueGame() {
+    const sv = readSave();
+    if (!sv) { $('btn-continue').hidden = true; return; }
+    A.init(); A.resume(); A.stopAll(0.4);
+    hideAll(); FX.reset();
+    resetWorld();
+    director.stop();
+    G.Intro.skipToPlay(ctx);
+    applySave(sv);
+    startPlay();
+    FX.message('Welcome back. (The game saves by itself as you play.)', 4);
+  }
+  function applySave(sv) {
+    const L = house.L, Inv = G.Inventory;
+    Inv.reset();
+    sv.inv.forEach(([id, x, y, rot]) => { const d = Inv.DEFS[id]; if (d) Inv.items.push({ id, name: d.name, desc: d.desc, w: d.w, h: d.h, x, y, rot: !!rot }); });
+    game.notes = sv.notes || [];
+    game.flags = Object.assign({ fusesFound: 0, caught: 0 }, sv.flags, { respawning: false });
+    game.visited = sv.visited || {};
+    L.loading = true; // put everything back quietly
+    sv.its.forEach(([open, locked, taken, count, powered], i) => {
+      const it = L.interactables[i];
+      if (!it) return;
+      it.locked = locked || null;
+      if (taken) { it.taken = true; if (it.group) it.group.visible = false; if (it.bathItem) scenes.bath.take(it.bathItem); }
+      if (open && it.setOpen && !it.open) it.setOpen(true, true);
+      if (it.kind === 'fusebox') {
+        it.count = count; it.powered = !!powered;
+        it.slots.forEach((sl, k) => { sl.fuse.visible = k < count; sl.led.material.color.setHex(k < count ? 0x30ff60 : 0x401010); });
+        if (powered) it.lever.rotation.x = -1.2;
+      }
+    });
+    L.anims.forEach((a) => { a.obj[a.prop][a.axis] = a.to; });
+    L.anims.length = 0; L.noises.length = 0;
+    L.loading = false;
+    player.spawn(sv.pl[0], sv.pl[2], sv.pl[3], 0, sv.pl[1]);
+    flash.have = Inv.has('flashlight');
+    if (sv.light) { flash.battery = sv.light[1]; flash.on = !!sv.light[0] && flash.have; }
+    if (game.flags.leftBath) {
+      scenes.bath.props.underDoor.visible = false; scenes.bath.props.underGlow.visible = false;
+      fuseObjective();
+      if (game.flags.power) A.loop('buzz', 0.02, 1);
+      pig.activate(farNode(player.pos)); // he starts somewhere well away from you
+    } else FX.objective('Escape the bathroom');
+  }
+  function farNode(p) {
+    const ns = house.L.nodes.filter((n) => !n.id.startsWith('door') && !n.id.startsWith('bath') && !n.id.startsWith('stair') && n.p.distanceTo(p) > 12);
+    return (ns.length ? ns[Math.floor(Math.random() * ns.length)] : house.L.nodes.find((n) => n.id === 'kitchen1')).p;
+  }
+  function newGameClick() {
+    if (readSave() && !game.confirmNew) { // don't wipe a save by accident
+      game.confirmNew = true;
+      $('btn-new').textContent = 'Start over? Click again';
+      setTimeout(() => { game.confirmNew = false; $('btn-new').textContent = 'New Game'; }, 3500);
+      return;
+    }
+    newGame();
+  }
+
+  // ---------- the house map ----------
+  function openMap() {
+    if (!G.Inventory.has('map')) return;
+    if (game.state === 'inventory') G.InvUI.hide();
+    game.state = 'map';
+    game.pick = null; $('pick').classList.remove('show');
+    I.exitLock(); FX.prompt(null);
+    G.MapUI.draw($('map-canvas'), house, player.pos, player.yaw, game.visited);
+    show('map-screen');
+    A.rustle(0.25);
+  }
+  function closeMap() {
+    if (game.state !== 'map') return;
+    game.state = 'play';
+    hideAll(); A.rustle(0.15); relock();
   }
 
   // ---------- objectives ----------
@@ -226,6 +331,7 @@
         it.locked = null; A.lockTurn();
         it.setOpen(true, false, 'player');
         FX.message(k.ok, 4.5);
+        saveGame();
       } else { A.rattle(); FX.shake(0.05); FX.message(k.no, 3.8); }
     }
   }
@@ -245,6 +351,7 @@
       A.lockTurn();
       p.it.setOpen(true, false, 'player');
       FX.message(p.it.isBathDoor ? 'Click. The lock gives, and the pick snaps in half. I’m out.' : 'Click. It’s open, but the lockpick snapped.', 4);
+      setTimeout(saveGame, 100);
       if (p.it.isBathDoor && !game.flags.leftBath) bathDoorOpened();
       player.refreshPrompt();
     }
@@ -273,7 +380,11 @@
     if (!game.flags.invHint) { game.flags.invHint = true; text += ' Press I to look at your inventory.'; }
     if (it.pickup === 'fuse') { game.flags.fusesFound++; fuseObjective(); text = 'A fuse. (' + game.flags.fusesFound + ' of 4)'; }
     if ((it.pickup === 'fork' || it.pickup === 'scrap') && G.Inventory.has('fork') && G.Inventory.has('scrap')) text = 'A fork and a strip of metal. Open the inventory and Combine them into a lockpick.';
+    if (it.pickup === 'flashlight') { flash.have = true; text = 'A flashlight! Press L to switch it on. It runs on batteries, and he can see the light.'; }
+    if (it.pickup === 'map') text = 'A hand-drawn map of the house. Press M to look at it.';
+    if (it.pickup === 'battery') text = G.Inventory.has('flashlight') ? 'A spare battery. The flashlight will use it when it runs low.' : 'A big battery. Now I need something to put it in.';
     FX.message(text, 4.2);
+    saveGame();
   }
   function useFuseBox(it) {
     it.count = it.count || 0;
@@ -297,6 +408,7 @@
     } else FX.message('Fuse in. ' + it.count + ' of 4.', 3);
     fuseObjective();
     player.refreshPrompt();
+    saveGame();
   }
 
   // ---------- notes ----------
@@ -304,6 +416,7 @@
     if (!game.notes.find((n) => n.title === it.title)) game.notes.push({ title: it.title, text: it.text });
     if (!it.taken) { it.taken = true; if (it.group) it.group.visible = false; }
     showNote(it.title, it.text, 'play');
+    saveGame();
   }
   function showNote(title, text, from) {
     game.readFrom = from;
@@ -347,6 +460,13 @@
       A.noise({ filter: 'bandpass', freq: 600, Q: 1, vol: 0.18, attack: 0.1, hold: 0.8, release: 0.3 });
       FX.message('Cold and clean. I can breathe again. (Hurrying won’t tire you for a while.)', 4);
       return true;
+    }
+    if (item.id === 'map') { openMap(); return false; }
+    if (item.id === 'battery') {
+      if (!G.Inventory.has('flashlight')) { FX.message('I need something to put it in.', 3); return false; }
+      if (flash.battery > 90) { FX.message('The flashlight is still nearly full.', 3); return false; }
+      flash.reload(); G.InvUI.render();
+      return false;
     }
     if (item.id === 'bandage') {
       G.Inventory.remove(item);
@@ -415,6 +535,7 @@
       FX.message('He dragged me back to the bathroom. My chest is throbbing.', 4.5);
       game.flags.respawning = false;
       game.state = 'play';
+      saveGame();
     }
   }
 
@@ -423,7 +544,11 @@
     const hover = (e) => { if (e.target.closest('button')) A.uiHover(); };
     document.querySelectorAll('.screen').forEach((s) => s.addEventListener('mouseover', hover));
     $('splash').addEventListener('click', () => { A.init(); A.resume(); goTitle(); });
-    $('btn-new').addEventListener('click', () => { A.uiClick(); newGame(); });
+    $('btn-new').addEventListener('click', () => { A.uiClick(); newGameClick(); });
+    $('btn-continue').addEventListener('click', () => { A.uiClick(); continueGame(); });
+    $('btn-map-close').addEventListener('click', () => { A.uiClick(); closeMap(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
+    window.addEventListener('pagehide', saveGame);
     $('btn-settings').addEventListener('click', () => { A.uiClick(); openSettings('title-screen'); });
     $('btn-controls').addEventListener('click', () => { A.uiClick(); backTo = 'title-screen'; show('controls-screen'); });
     $('btn-full').addEventListener('click', () => { A.uiClick(); toggleFullscreen(); });
@@ -461,6 +586,10 @@
         if (c === 'KeyP' || (c === 'Escape' && !I.locked)) pause();
         if ((c === 'KeyE' || c === 'KeyF') && !e.repeat) examine();
         if (c === 'KeyI' || c === 'Tab') openInventory();
+        if (c === 'KeyL' && !e.repeat && !player.hidden) flash.toggle();
+        if (c === 'KeyM' && !e.repeat) { if (G.Inventory.has('map')) openMap(); else FX.message('I don’t have a map of this place.', 2); }
+      } else if (game.state === 'map') {
+        if (c === 'KeyM' || c === 'Escape' || c === 'KeyE') closeMap();
       } else if (game.state === 'inventory') {
         if (c === 'KeyI' || c === 'Tab' || c === 'Escape') closeInventory();
         if (c === 'KeyR') G.InvUI.rotate();
@@ -506,6 +635,10 @@
     st.classList.toggle('tired', player.tired);
     st.querySelector('.fill').style.transform = 'scaleX(' + (player.stamina / 100).toFixed(3) + ')';
     $('hidden-tag').classList.toggle('show', !!player.hidden && game.state === 'play');
+    const bt = $('battery');
+    bt.classList.toggle('show', game.state === 'play' && flash.have && flash.on && !player.hidden);
+    bt.classList.toggle('low', flash.battery < 20);
+    bt.querySelector('.fill').style.transform = 'scaleX(' + (flash.battery / 100).toFixed(3) + ')';
   }
 
   function render() {
@@ -587,8 +720,12 @@
       if (skipHold >= 1.2 && game.state === 'cutscene') { skipHold = 0; skipCutscene(); }
     } else if (game.state === 'play') {
       player.update(dt, I);
+      flash.update(dt, simTime, true);
       updatePick(dt);
       pig.update(dt, player, simTime);
+      if (player.room) game.visited[player.room.id] = true;
+      game.saveT = (game.saveT || 0) + dt;
+      if (game.saveT > 20) saveGame();
     } else if (game.state === 'cctv') {
       pig.update(dt, player, simTime);
       const d = new Date();
@@ -647,6 +784,7 @@
     scenes = { street: G.Street.build(), forest: G.Forest.build(), vanInt: G.VanInterior.build(), bath: G.Bathroom.build() };
     cast = G.Chars.buildCast();
     player = G.Player.create(cast, scenes.bath, camera);
+    flash = G.Flashlight.create(scenes.bath.scene, player, camera);
     house = G.House.build(scenes.bath);
     player.level = house.L;
     pig = G.Pigman.create(scenes.bath.scene, house.L, cast);
@@ -658,6 +796,7 @@
       house.desk.screens[i].material.needsUpdate = true;
     }
     game.flags = { fusesFound: 0, caught: 0 };
+    game.visited = {};
     ctx = {
       camera, scenes, cast, player,
       pov: { yaw: 0, pitch: 0 }, camLook: new THREE.Vector3(), lastStep: 0,
@@ -696,7 +835,8 @@
       view(p, t) { game.state = 'paused'; camera.position.set(p[0], p[1], p[2]); camera.up.set(0, 1, 0); camera.lookAt(t[0], t[1], t[2]); FX.set('blur', 0); FX.set('eyes', 1); FX.set('fade', 0); FX.set('dark', 0); FX.set('letterbox', 0); FX.update(0); },
       shots: () => director.shots.map((s) => s.name + ' ' + s.globalStart.toFixed(1)).join(', '),
       tp(x, y, z, yaw, pitch) { I.take(); player.pos.set(x, y, z); player.smPos.copy(player.pos); if (yaw != null) player.yaw = yaw; if (pitch != null) player.pitch = pitch; },
-      give(id, n) { for (let i = 0; i < (n || 1); i++) G.Inventory.add(id); },
+      give(id, n) { for (let i = 0; i < (n || 1); i++) G.Inventory.add(id); if (id === 'flashlight') flash.have = true; },
+      save: () => saveGame(), cont: () => continueGame(), readSave: () => readSave(), map: () => openMap(), get flash() { return flash; },
       use: () => examine(),
       cctv: (i) => { enterCctv(); switchCam(i || 0); },
       ctx, game, player, get house() { return house; }, get pig() { return pig; },

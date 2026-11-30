@@ -117,7 +117,7 @@
   const boardMat = () => mat('board', () => K.lam(0x8a7458, { map: T.planks() }));
 
   G.House = {
-    NOTES,
+    NOTES, DOORS,
     build(bath) {
       const scene = bath.scene;
       const L = G.Level(scene);
@@ -545,6 +545,11 @@
         if (face === 'e') { x = r.x1 - 0.02; z = a; ry = -Math.PI / 2; }
         return F.frame(groups[id], x, r.y + y, z, ry, seed, w, h);
       }
+      // Hide under a bed (beds face north/south; you lie under it looking out of the east side).
+      function underBed(id, bx, bz, w, l, eyeZ, out) {
+        const hit = K.box(groups[id], w + 0.1, 0.36, l - 0.2, K.basic(0xffffff), bx, UP + 0.2, bz); hit.visible = false;
+        L.add({ kind: 'hide', label: 'Hide under the bed', leave: 'Crawl out', under: true, dark: 0.2, pitch: -0.02, meshes: [hit], anchor: hit, eye: new V3(bx + w * 0.15, UP + 0.17, eyeZ), out, yaw: -Math.PI / 2 });
+      }
       // a door that's been nailed shut (just for looks)
       function boardedDoor(tg, x, y, z, ry) {
         const g = F.grp(tg, x, y, z, ry);
@@ -574,10 +579,12 @@
       F.trashBag(root, -8.3, UP, 3.2); F.trashBag(root, -7.9, UP, 3.25, 0.8);
       F.debris(root, -8.6, 1.8, 8.6, 3.4, UP, 30, 11);
       P('water', hallTable, 0.25, 0.83, 0.05);
+      P('map', hallTable, -0.2, 0.83, 0.0, { rot: 0.3 }); // the house map, right outside the bathroom
 
       // Granny's bedroom
       fixture('shade', -5.3, UP + 2.3, -1.3, { flicker: 0.3 });
       F.bed(L, root, -5.5, UP, -2.95, 0, { w: 1.5, l: 2.0 });
+      underBed('granny', -5.5, -2.95, 1.5, 2.0, -2.5, new V3(-4.25, UP, -2.5));
       const granny = corpse('lie', root, -5.5, UP + 0.56, -2.95, Math.PI, { skin: 0xb0a8a0, shirt: 0xc8b8c8, sleeve: 'long', hair: 0xc8c4bc, pants: 0xc8b8c8, seed: 1 });
       granny.position.z = -2.75;
       K.rbox(root, 1.42, 0.06, 1.0, m.blanket, -5.5, UP + 0.68, -2.2); // blanket over her legs
@@ -586,6 +593,7 @@
       P('key', ns1.drawer.g, 0, ns1.drawer.floorY, 0.02, { container: ns1.drawer.it });
       fixture('lamp', -4.35, UP + 0.95, -3.6, { pole: 0.25, intensity: 0.7 });
       note('diary', ns2.g, 0.0, 0.64, 0.05, 0.3);
+      P('flashlight', ns2.drawer.g, 0, ns2.drawer.floorY, 0.02, { container: ns2.drawer.it, rot: 0.25 });
       const grDresser = F.dresser(L, root, -8.54, UP, -0.8, Math.PI / 2, { w: 1.2, mirror: true });
       P('water', grDresser.drawers[1].g, 0, grDresser.drawers[1].floorY, 0, { container: grDresser.drawers[1].it });
       P('watch', grDresser.drawers[3].g, 0, grDresser.drawers[3].floorY, 0, { container: grDresser.drawers[3].it });
@@ -657,6 +665,7 @@
       // guest bedroom (second wardrobe to hide in, and the door out to the balcony)
       fixture('shade', -6.1, UP + 2.3, 10.9, { flicker: 0.45 });
       F.bed(L, root, -6.5, UP, 9.8, 0, { w: 1.4, l: 1.9, blanket: m.olive });
+      underBed('guest', -6.5, 9.8, 1.4, 1.9, 10.3, new V3(-5.25, UP, 10.3));
       sheeted(root, -6.5, UP + 0.57, 9.95, 0);
       const gns = F.nightstand(L, root, -7.6, UP, 9.1, 0, { label: 'Nightstand drawer' });
       P('lockpick', gns.drawer.g, 0, gns.drawer.floorY, 0, { container: gns.drawer.it });
@@ -753,6 +762,7 @@
       fixture('fluoro', -6.1, GR + 2.8, 11.3, { flicker: 0.7, color: 0xf0f0d8 });
       const ctr = F.counter(L, root, -6.6, GR, 12.68, Math.PI, { w: 3.6, sinkAt: 2, stoveAt: 4, upper: true });
       P('lockpick', ctr.parts[2].g, 0, ctr.parts[2].floorY, 0, { container: ctr.parts[2].it });
+      P('battery', ctr.parts[4].g, 0, ctr.parts[4].floorY, 0, { container: ctr.parts[4].it });
       const fridge = F.fridge(L, root, -8.42, GR, 10.2, Math.PI / 2);
       P('water', fridge.g, -0.1, 0.86, 0.05, { container: fridge.door.it });
       P('water', fridge.g, 0.15, 1.26, 0.05, { container: fridge.door.it });
@@ -783,6 +793,7 @@
       F.shelf(L, root, -6.1, GR, -3.78, 0, { w: 1.6, seed: 8 });
       P('lockpick', root, -6.0, GR + 0.62, -3.75, { rot: 0.3 });
       P('water', root, -6.6, GR + 1.12, -3.75);
+      P('battery', root, -5.4, GR + 0.62, -3.74, { rot: 0.5 });
       const basket = K.cyl(root, 0.25, 0.2, 0.4, K.lam(0xa88a5a, { map: T.planks() }), -4.2, GR + 0.2, -3.3, 12);
       basket.scale.z = 0.8;
       for (let i = 0; i < 3; i++) { const sh = K.rbox(root, 0.7, 1.1, 0.01, m.sheet, -7.4 + i * 1.0, GR + 1.7, 1.0); sh.rotation.y = 0.05 * i; }
@@ -847,8 +858,9 @@
       K.rbox(sdesk, 0.5, 0.6, 0.65, m.walnut, -0.48, 0.42, 0); K.rbox(sdesk, 0.5, 0.6, 0.65, m.walnut, 0.48, 0.42, 0);
       const sd1 = F.drawer(L, sdesk, -0.48, 0.62, 0.02, 0.44, 0.16, 0.6, m.oak, { label: 'Desk drawer' });
       const sd2 = F.drawer(L, sdesk, 0.48, 0.62, 0.02, 0.44, 0.16, 0.6, m.oak, { label: 'Desk drawer', locked: 'pick' });
-      F.drawer(L, sdesk, 0.48, 0.38, 0.02, 0.44, 0.2, 0.6, m.oak, { label: 'Desk drawer' });
+      const sd3 = F.drawer(L, sdesk, 0.48, 0.38, 0.02, 0.44, 0.2, 0.6, m.oak, { label: 'Desk drawer' });
       L.solid(sdesk, 0.02);
+      P('battery', sd3.g, 0, sd3.floorY, 0, { container: sd3.it });
       note('doctor', sd2.g, 0, sd2.floorY, 0, 0.1, { container: sd2.it });
       P('water', sd1.g, 0, sd1.floorY, 0, { container: sd1.it });
       fixture('lamp', 5.75, GR + 1.05, -9.55, { pole: 0.25, color: 0xd8ffb0, intensity: 0.8 });
@@ -887,6 +899,7 @@
       P('fuse', fz.inside, 0.25, 0.34, 0.05, { container: fz.it, rot: 0.4 });
       F.shelf(L, root, -4.4, GR, -12.0, Math.PI / 2, { w: 1.4, seed: 12, mat: m.dark });
       P('lockpick', root, -4.35, GR + 1.12, -12.2, { rot: 0.4 });
+      P('battery', root, -4.35, GR + 0.62, -11.6, { rot: 1.2 });
       [2.3, 3.8].forEach((x) => F.cage(L, root, x, GR, -16.95, 0));
       corpse('curl', root, 2.05, GR, -16.95, 0, { shirt: 0x6a6a5a, seed: 6, port: true });
       K.rbox(root, 0.7, 0.08, 1.0, m.mattress, 3.8, GR + 0.09, -16.95);

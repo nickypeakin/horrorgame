@@ -41,7 +41,7 @@
       const portIt = { kind: 'examine', name: 'port', label: 'Chest port', meshes: [] };
       P.parts.port.traverse((o) => { if (o.isMesh) portIt.meshes.push(o); });
       const pl = {
-        enabled: false, active: false, level: null,
+        enabled: false, active: false, level: null, body: P, lightOn: false,
         pos: new V3(), vel: new V3(), smPos: new V3(),
         yaw: 0, pitch: 0, crouch: 0, phase: 0, amt: 0, lastStep: 0,
         ivAng: 0, ivR: IV_R, grip: 1, reach: 0, reachTarget: null, t: 0,
@@ -229,14 +229,14 @@
         },
         clearFocus() { pl.focus = null; G.FX.prompt(null); },
 
-        // ---- hiding in a wardrobe ----
+        // ---- hiding (in a wardrobe or under a bed) ----
         hide(spot) {
           pl.hidden = spot;
-          pl.hideYaw = spot.yaw; pl.pitch = -0.05;
+          pl.hideYaw = spot.yaw; pl.pitch = spot.pitch || -0.05;
           P.root.visible = false; iv.group.visible = false; iv.tube.mesh.visible = false;
-          G.Audio.creak(0.2, 0.6);
-          G.FX.prompt('<kbd>E</kbd> Leave the wardrobe');
-          G.FX.set('dark', 0.35);
+          if (spot.under) G.Audio.rustle(0.15); else G.Audio.creak(0.2, 0.6);
+          G.FX.prompt('<kbd>E</kbd> ' + (spot.leave || 'Leave the wardrobe'));
+          G.FX.set('dark', spot.dark == null ? 0.35 : spot.dark);
         },
         unhide() {
           const spot = pl.hidden;
@@ -249,7 +249,7 @@
           iv.place(ix, iz, pl.pos.y); pl.ivAng = IV_A + pl.yaw;
           G.FX.to('dark', 0, 0.4);
           G.FX.prompt(null);
-          G.Audio.creak(0.2, 0.6);
+          if (spot.under) G.Audio.rustle(0.15); else G.Audio.creak(0.2, 0.6);
         },
         updateHidden(dt) {
           const spot = pl.hidden;

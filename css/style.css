@@ -223,6 +223,16 @@ input[type="range"]:focus-visible { outline: 2px solid var(--rust); outline-offs
 #stamina.show { opacity: 1; }
 #stamina .fill { height: 100%; background: var(--bone); transform-origin: left; }
 #stamina.tired .fill { background: var(--blood); }
+#battery { position: absolute; left: max(20px, env(safe-area-inset-left, 0px)); bottom: 22px; display: flex; align-items: center; gap: 8px; font-family: var(--font-ui); font-size: 11px; letter-spacing: 0.25em; text-transform: uppercase; color: var(--ash); opacity: 0; transition: opacity 0.4s ease; }
+#battery.show { opacity: 1; }
+#battery .bar { width: 70px; height: 4px; background: rgba(217, 209, 192, 0.15); }
+#battery .fill { height: 100%; background: #e8d9a8; transform-origin: left; }
+#battery.low .fill { background: var(--blood); }
+#map-screen { display: flex; align-items: center; justify-content: center; }
+#map-screen[hidden] { display: none; }
+.map-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 96vw; }
+#map-canvas { width: min(96vw, calc((100vh - 90px) * 1200 / 700)); height: auto; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7); transform: rotate(-0.6deg); }
+.map-bar { display: flex; gap: 18px; align-items: center; }
 #pick { position: absolute; left: 50%; top: calc(50% + 60px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; font-family: var(--font-ui); letter-spacing: 0.1em; text-transform: uppercase; font-size: 13px; color: var(--bone); opacity: 0; transition: opacity 0.2s ease; }
 #pick.show { opacity: 1; }
 #pick .bar { width: 180px; height: 3px; background: rgba(217, 209, 192, 0.2); }
