@@ -169,8 +169,8 @@
             const h = L.hear(me.pos);
             if (h.v > 0.035) {
               const rm = L.roomAt(me.pos.x, me.pos.y, me.pos.z);
-              A.footstep(rm ? rm.step : 'wood', Math.min(0.9, h.v * 1.5), h.pan);
-              A.thud(Math.min(0.22, h.v * 0.45));
+              A.footstep(rm ? rm.step : 'wood', Math.min(1.2, h.v * 2.0), h.pan);
+              A.thud(Math.min(0.14, h.v * 0.3)); // his boots: heavier than your steps, but not booming
             }
           }
           me.lastStep = step;

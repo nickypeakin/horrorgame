@@ -229,9 +229,14 @@
       return { stop() { o.stop(); } };
     },
     roll(g) {
-      const n = loopNoise({ freq: 700, filter: 'bandpass', Q: 1.2 });
-      n.f.connect(g);
-      return { stop() { n.src.stop(); } };
+      // rubber casters on old floorboards: a soft, low rumble with a gentle wobble (no hiss)
+      const n = loopNoise({ brown: true, freq: 240, filter: 'lowpass', Q: 0.6 });
+      const am = ctx.createGain(); am.gain.value = 0.8;
+      const lfo = ctx.createOscillator(); lfo.frequency.value = 5;
+      const lg = ctx.createGain(); lg.gain.value = 0.2;
+      lfo.connect(lg); lg.connect(am.gain); lfo.start();
+      n.f.connect(am); am.connect(g);
+      return { stop() { n.src.stop(); lfo.stop(); } };
     },
     chase(g) {
       // pounding low pulse + scraping strings while he hunts you
@@ -313,20 +318,25 @@
   const S = {};
   S.uiClick = () => A.tone({ freq: 620, type: 'triangle', vol: 0.06, decay: 0.03, bus: 'close' });
   S.uiHover = () => A.tone({ freq: 330, type: 'sine', vol: 0.03, decay: 0.03, bus: 'close' });
+  // Soft, padded footsteps: a short muffled brush and a faint low tap (kept quiet on purpose).
   S.footstep = function (surface, vol, pan) {
     vol = vol == null ? 1 : vol;
+    const v = vol * (0.85 + Math.random() * 0.3);
     if (surface === 'tile') {
-      A.noise({ filter: 'bandpass', freq: 2200 + Math.random() * 600, Q: 1.2, vol: 0.16 * vol, decay: 0.025, pan });
-      A.tone({ freq: 140, freqEnd: 70, vol: 0.18 * vol, decay: 0.03, pan });
+      A.noise({ filter: 'bandpass', freq: 1300 + Math.random() * 400, Q: 0.9, vol: 0.045 * v, attack: 0.006, decay: 0.03, pan });
+      A.tone({ freq: 120, freqEnd: 70, vol: 0.045 * v, decay: 0.03, pan });
     } else if (surface === 'wood') {
-      A.tone({ freq: 110, freqEnd: 60, vol: 0.3 * vol, decay: 0.05, pan });
-      A.noise({ filter: 'bandpass', freq: 600, Q: 1, vol: 0.12 * vol, decay: 0.04, pan });
-      if (Math.random() < 0.25) S.creak(0.25 * vol, 0.5);
+      A.noise({ filter: 'lowpass', freq: 480 + Math.random() * 160, vol: 0.07 * v, attack: 0.008, decay: 0.05, pan });
+      A.tone({ freq: 85, freqEnd: 55, vol: 0.06 * v, decay: 0.045, pan });
+      if (Math.random() < 0.05) S.creak(0.05 * vol, 0.45); // the odd board creaks
     } else if (surface === 'dirt') {
-      A.noise({ filter: 'lowpass', freq: 900, vol: 0.2 * vol, decay: 0.06, pan });
+      A.noise({ filter: 'lowpass', freq: 650, vol: 0.07 * v, attack: 0.01, decay: 0.06, pan });
+    } else if (surface === 'asphalt') { // shoes on the street in the opening cutscene
+      A.noise({ filter: 'bandpass', freq: 800 + Math.random() * 300, Q: 0.9, vol: 0.14 * v, decay: 0.035, pan });
+      A.tone({ freq: 90, freqEnd: 50, vol: 0.09 * v, decay: 0.03, pan });
     } else {
-      A.noise({ filter: 'bandpass', freq: 700 + Math.random() * 300, Q: 0.9, vol: 0.22 * vol, decay: 0.035, pan });
-      A.tone({ freq: 90, freqEnd: 50, vol: 0.15 * vol, decay: 0.03, pan });
+      A.noise({ filter: 'bandpass', freq: 600 + Math.random() * 200, Q: 0.8, vol: 0.06 * v, attack: 0.006, decay: 0.035, pan });
+      A.tone({ freq: 80, freqEnd: 50, vol: 0.045 * v, decay: 0.03, pan });
     }
   };
   S.heartbeat = function (vol) {
@@ -421,7 +431,8 @@
   S.inject = function () { S.click(0.12); A.noise({ filter: 'highpass', freq: 6000, vol: 0.06, attack: 0.05, hold: 0.4, release: 0.2, when: 0.1 }); };
   S.snap = function () { S.click(0.35); S.thud(0.4, 0.02); };
   S.lampOn = function () { S.click(0.3); A.tone({ freq: 120, type: 'sawtooth', vol: 0.03, decay: 0.2, filter: 'lowpass', ff: 600 }); };
-  S.squeak = function () { A.tone({ freq: 2100 + Math.random() * 700, freqEnd: 2600 + Math.random() * 400, glide: 0.08, vol: 0.02, attack: 0.01, hold: 0.04, release: 0.03 }); };
+  // a little wheel squeak: lower, softer and rounder than before
+  S.squeak = function () { A.tone({ freq: 1250 + Math.random() * 250, freqEnd: 1500 + Math.random() * 200, glide: 0.12, vol: 0.006, attack: 0.03, hold: 0.05, release: 0.08 }); };
   S.starter = function () {
     for (let i = 0; i < 6; i++) A.noise({ filter: 'bandpass', freq: 250, Q: 2, vol: 0.3, decay: 0.04, when: i * 0.09 });
     A.tone({ freq: 50, freqEnd: 90, glide: 0.6, vol: 0.25, decay: 0.3, when: 0.55, type: 'sawtooth', filter: 'lowpass', ff: 300 });

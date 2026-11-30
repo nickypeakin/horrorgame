@@ -143,9 +143,9 @@
             casters.forEach((c) => { c.rotation.y = U.dampAngle(c.rotation.y, yaw, 6, dt); });
           }
           if (sound) {
-            G.Audio.loopVol('roll', U.clamp(iv.speed * 0.25, 0, 0.3), 0.08);
+            G.Audio.loopVol('roll', U.clamp(iv.speed * 0.05, 0, 0.06), 0.15);
             iv.rollT -= dt * iv.speed;
-            if (iv.rollT < 0) { G.Audio.squeak(); iv.rollT = 0.4 + Math.random() * 1.2; }
+            if (iv.rollT < 0) { G.Audio.squeak(); iv.rollT = 2.5 + Math.random() * 4; } // only now and then
           }
         },
         swing(dt) {
