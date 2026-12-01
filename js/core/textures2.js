@@ -266,8 +266,10 @@
     T.tickStatic(0);
     return staticTex;
   };
+  let staticT = 0;
   T.tickStatic = function () {
     if (!staticCanvas) return;
+    if ((staticT = (staticT + 1) % 6) !== 0) return; // about 10 times a second
     const x = staticCanvas.getContext('2d'), img = x.createImageData(96, 72);
     for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 200; img.data[i] = v * 0.9; img.data[i + 1] = v; img.data[i + 2] = v * 1.05; img.data[i + 3] = 255; }
     x.putImageData(img, 0, 0);

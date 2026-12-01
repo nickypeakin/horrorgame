@@ -500,7 +500,7 @@
     const cams = house.L.cams;
     cctvIndex = (cctvIndex + d + cams.length) % cams.length;
     $('cctv-name').textContent = 'CAM ' + (cctvIndex + 1) + ' — ' + cams[cctvIndex].name.toUpperCase();
-    FX.set('white', 0.35); FX.to('white', 0, 0.35);
+    if (!S.get('reduceFlashing')) { FX.set('white', 0.08); FX.to('white', 0, 0.3); }
     A.noise({ filter: 'highpass', freq: 2000, vol: 0.08, attack: 0.01, hold: 0.15, release: 0.1 });
   }
 
@@ -749,7 +749,7 @@
         if (game.state === 'cctv') { lightRef.copy(house.L.cams[cctvIndex].cam.position); lightRef.y -= 2.2; }
         house.L.update(dt, simTime, lightRef);
         dust.update(simTime, game.state === 'cctv' ? house.L.cams[cctvIndex].cam : camera, house.L, [scenes.bath.lights.bulb, scenes.bath.lights.work], flash, renderer.getPixelRatio());
-        house.hemi.intensity = scenes.bath.mode === 'surgery' ? 0.04 : 0.3 + 0.32 * house.outside;
+        house.hemi.intensity = scenes.bath.mode === 'surgery' ? 0.04 : 0.08 + 0.3 * house.outside; // dark house: the lamps make pools of light
         if (game.state === 'play' || game.state === 'cctv') {
           // ticking clocks you can hear
           const h = Math.max(house.L.hear(house.clockPos).v, house.L.hear(house.lclockPos).v);

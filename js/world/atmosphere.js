@@ -183,8 +183,8 @@
     return new THREE.CanvasTexture(c);
   }
   A.moonlight = function (L, groups) {
-    const shaftMat = new THREE.MeshBasicMaterial({ color: 0x9ab0d8, map: beamTex(), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
-    const poolMat = new THREE.MeshBasicMaterial({ color: 0x8aa2cc, map: G.Tex.softShadow(), transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });
+    const shaftMat = new THREE.MeshBasicMaterial({ color: 0x9ab0d8, map: beamTex(), transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const poolMat = new THREE.MeshBasicMaterial({ color: 0x8aa2cc, map: G.Tex.softShadow(), transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 });
     const shafts = {}, pools = {};
     const push = (store, id, pts, uvs) => {
       const q = (store[id] = store[id] || { p: [], u: [], i: [] }); const b = q.p.length / 3;

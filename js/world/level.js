@@ -316,7 +316,7 @@
         L.pool.push({ light: l, f: null, fade: 0 });
       }
     };
-    function flick(f, t) { return f.flicker ? K.flicker(t, f.seed, f.flicker < 1) : 1; }
+    function flick(f, t) { return f.flicker ? K.flicker(t, f.seed, f.flicker) : 1; }
     // rooms you can see from where you stand: yours + any joined by an open door or archway
     const seen = new Set();
     function visibleRooms(p) {
@@ -341,12 +341,12 @@
       want.forEach((f) => {
         if (L.pool.some((pl) => pl.f === f)) return;
         const free = L.pool.find((pl) => !pl.f);
-        if (free) { free.f = f; free.fade = 0; free.light.position.copy(f.pos); free.light.color.copy(f.color); free.light.distance = f.dist; }
+        if (free) { free.f = f; free.fade = 0; free.light.position.copy(f.pos); free.light.color.copy(f.color); free.light.distance = f.dist * (L.reach || 1); }
       });
       L.pool.forEach((pl) => {
         if (!pl.f) { pl.light.intensity = U.damp(pl.light.intensity, 0, 10, dt); return; }
         pl.fade = Math.min(1, pl.fade + dt * 2.5);
-        pl.light.intensity = pl.f.intensity * flick(pl.f, t) * pl.fade;
+        pl.light.intensity = pl.f.intensity * flick(pl.f, t) * pl.fade * (L.lightScale || 1);
       });
       L.fixtures.forEach((f) => {
         const k = f.on ? flick(f, t) : 0;

@@ -393,13 +393,13 @@
         update(dt, t) {
           const f = B.mode === 'surgery' ? 1 : K.flicker(t, 7);
           const bp = B.bulbPower * f;
-          bulb.intensity = 1.25 * bp;
+          bulb.intensity = (B.mode === 'surgery' ? 1.25 : 0.9) * bp;
           bulbMat.color.setRGB(0.15 + 0.85 * bp, 0.12 + 0.76 * bp, 0.1 + 0.56 * bp);
           bulbGlow.material.opacity = 0.8 * bp;
           bulbRig.rotation.z = Math.sin(t * 0.8) * 0.03;
           bulbRig.rotation.x = Math.sin(t * 0.63) * 0.02;
           work.intensity = 2.8 * B.workPower;
-          hemi.intensity = 0.32 + 0.25 * B.workPower;
+          hemi.intensity = B.mode === 'surgery' ? 0.32 + 0.25 * B.workPower : 0.14; // (this also lights the house)
           lampGlow.material.opacity = B.workPower;
           lens.material.color.setScalar(0.2 + 0.8 * B.workPower);
           if (surgery.visible) B.drawMonitor(dt);

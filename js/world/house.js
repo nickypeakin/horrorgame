@@ -443,6 +443,7 @@
         return L.fixture(x, y - 0.1, z, { color, intensity, dist, flicker: o.flicker || 0, glow, mat: kind === 'shade' || kind === 'lamp' ? null : shadeMat });
       }
       L.makePool(4);
+      L.lightScale = 0.7; L.reach = 0.85; // a dark house: lamps light small pools and the rest falls into shadow
 
       // ---------- windows (boarded, on outside walls) ----------
       const winMat = mat('win', () => K.basic(0x8a96a8, { map: T.window(false) }));

@@ -60,7 +60,7 @@
           }
           // weak battery: dimmer, with the odd flicker
           let k = fl.battery < 25 ? 0.45 + fl.battery / 45 : 1;
-          if (fl.battery < 15 && U.noise(t * 9) > 0.55) k *= 0.25;
+          if (fl.battery < 15 && !G.Settings.get('reduceFlashing')) k *= 0.8 + 0.2 * (U.noise(t * 1.5) * 0.5 + 0.5);
           fl.apply(k);
           // hold it out in the right hand, pointing where you look
           _f.set(0, 0, -1).applyQuaternion(camera.quaternion);

@@ -231,13 +231,15 @@
   };
 
   // Simple flicker generator: returns 0..1 brightness
-  K.flicker = function (t, seed, calm) {
-    if (G.Settings.get('reduceFlashing')) return 0.85 + 0.05 * Math.sin(t * 2 + seed);
+  // Gentle flicker: the light breathes a little and now and then sags and recovers.
+  // (No fast strobing. amount 0..1 = how badly the bulb misbehaves.)
+  K.flicker = function (t, seed, amount) {
+    if (typeof amount !== 'number') amount = amount ? 0.3 : 0.5;
+    if (G.Settings.get('reduceFlashing')) return 0.9 + 0.03 * Math.sin(t * 1.5 + seed);
     const U = G.U;
-    const n = U.noise(t * 3 + seed * 17) * 0.5 + 0.5;
-    const burst = U.noise(t * 0.6 + seed * 5);
-    let v = 0.85 + 0.15 * n;
-    if (burst > (calm ? 0.55 : 0.35)) v *= U.noise(t * 40 + seed) > 0 ? 1 : 0.15;
+    let v = 0.92 + 0.08 * (U.noise(t * 1.2 + seed * 17) * 0.5 + 0.5);
+    const sag = U.noise(t * 0.25 + seed * 5); // rare, slow
+    if (sag > 0.6) v *= 1 - Math.min(1, (sag - 0.6) * 4) * amount * 0.5 * (0.75 + 0.25 * U.noise(t * 6 + seed));
     return v;
   };
 
