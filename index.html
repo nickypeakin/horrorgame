@@ -2,216 +2,280 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>The Donor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Wobble Rush</title>
+<meta name="description" content="A wobbly obstacle-course party game with a ranked ladder. Runs in the browser.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Oswald:wght@300;400;500&family=Special+Elite&display=swap">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div id="app">
-  <canvas id="view"></canvas>
+<canvas id="game"></canvas>
 
-  <!-- screen effects (bottom to top) -->
-  <div id="fx-vignette" class="layer"></div>
-  <div id="fx-grain-wrap" class="layer"><div id="fx-grain"></div></div>
-  <div id="fx-red" class="layer"></div>
-  <div id="fx-bag" class="layer"></div>
-  <div id="fx-white" class="layer"></div>
-  <div id="fx-lids" class="layer"><div class="lid top"></div><div class="lid bottom"></div></div>
-  <div id="fx-fade" class="layer"></div>
-  <div id="letterbox" class="layer"><div class="bar top"></div><div class="bar bottom"></div></div>
-
-  <div id="chapter" class="layer"><div class="chapter-main"></div><div class="chapter-sub"></div></div>
-  <div id="title-card" class="layer"><h1>The Donor</h1><p>Prologue</p></div>
-  <div id="subtitle"><span class="speaker"></span><span class="line"></span></div>
-
-  <div id="hud" class="layer">
-    <div id="crosshair"></div>
-    <div id="prompt"></div>
-    <div id="objective"><span class="label">Objective</span><span class="text"></span></div>
-    <div id="hint"></div>
-    <div id="message"></div>
-    <div id="stamina"><div class="fill"></div></div>
-    <div id="battery"><span>Light</span><div class="bar"><div class="fill"></div></div></div>
-    <div id="pick"><span>Picking the lock&hellip; keep holding <kbd>E</kbd></span><div class="bar"><div class="fill"></div></div></div>
-    <div id="hidden-tag">Hidden</div>
-  </div>
-  <div id="cctv" class="layer">
-    <div class="cctv-top"><span class="rec">&#9679; REC</span><span id="cctv-name"></span><span id="cctv-time"></span></div>
-    <div class="cctv-bottom"><kbd>A</kbd> <kbd>D</kbd> switch camera &nbsp; <kbd>E</kbd> stop watching</div>
-  </div>
-  <div id="fps" hidden></div>
-  <div id="skip"><span>Hold <kbd>Space</kbd> to skip</span><div class="skip-bar"><div class="skip-fill"></div></div></div>
-
-  <!-- menus -->
-  <section id="loading" class="screen">
-    <p>Building the house&hellip;</p>
-  </section>
-
-  <section id="splash" class="screen" hidden>
-    <div class="splash-inner">
-      <p class="eyebrow">A horror story in one room</p>
-      <h1 class="logo small">The Donor</h1>
-      <button type="button" class="menu-item" id="btn-begin">Click to begin</button>
-      <p class="warn">Best played with headphones. Contains kidnapping, surgery and blood (not shown up close).</p>
-    </div>
-  </section>
-
-  <section id="title-screen" class="screen" hidden>
-    <div class="title-inner">
-      <h1 class="logo">The Donor</h1>
-      <p class="tagline">They took something from you. Get out before they come back for the rest.</p>
-      <nav class="menu" aria-label="Main menu">
-        <button type="button" class="menu-item" id="btn-continue" hidden>Continue</button>
-        <button type="button" class="menu-item" id="btn-new">New Game</button>
-        <button type="button" class="menu-item" id="btn-settings">Settings</button>
-        <button type="button" class="menu-item" id="btn-controls">Controls</button>
-        <button type="button" class="menu-item" id="btn-full">Fullscreen</button>
-      </nav>
-    </div>
-    <p class="build">Prologue build &middot; v0.1</p>
-  </section>
-
-  <section id="pause-screen" class="screen dim" hidden>
-    <div class="title-inner">
-      <h2 class="screen-title">Paused</h2>
-      <nav class="menu" aria-label="Pause menu">
-        <button type="button" class="menu-item" id="btn-resume">Resume</button>
-        <button type="button" class="menu-item" id="btn-skip">Skip Cutscene</button>
-        <button type="button" class="menu-item" id="btn-psettings">Settings</button>
-        <button type="button" class="menu-item" id="btn-pcontrols">Controls</button>
-        <button type="button" class="menu-item" id="btn-quit">Quit to Title</button>
-      </nav>
-    </div>
-  </section>
-
-  <section id="settings-screen" class="screen dim" hidden>
-    <div class="panel">
-      <header class="panel-head">
-        <h2 class="screen-title">Settings</h2>
-        <div class="panel-actions">
-          <button type="button" class="ghost" id="btn-reset">Reset to defaults</button>
-          <button type="button" class="ghost strong" data-back>Back</button>
+<div id="ui">
+  <!-- MAIN MENU -->
+  <section id="screen-menu" class="screen">
+    <div class="menu-col">
+      <h1 class="logo"><span>Wobble</span><span>Rush</span></h1>
+      <div class="season-tag">Season 1</div>
+      <button class="big-btn ranked" data-act="ranked">
+        <div class="bb-emblem" id="menu-emblem"></div>
+        <div class="bb-text">
+          <div class="bb-title">Ranked</div>
+          <div class="bb-sub" id="menu-rank-name">Unranked</div>
+          <div class="rp-bar small"><div class="rp-fill" id="menu-rp-fill"></div></div>
+          <div class="bb-rp" id="menu-rp-text"></div>
         </div>
-      </header>
-      <div id="settings-list" class="panel-body"></div>
+      </button>
+      <button class="big-btn casual" data-act="casual">
+        <div class="bb-icon">🎉</div>
+        <div class="bb-text"><div class="bb-title">Quick Play</div><div class="bb-sub">Just for fun. No rank on the line</div></div>
+      </button>
+      <button class="big-btn practice" data-act="practice">
+        <div class="bb-icon">🎯</div>
+        <div class="bb-text"><div class="bb-title">Practice</div><div class="bb-sub">Try any round with easy bots</div></div>
+      </button>
+      <div class="nav-row">
+        <button class="nav-btn" data-act="custom">👕 Style</button>
+        <button class="nav-btn" data-act="ranks">🏆 Ranks</button>
+        <button class="nav-btn" data-act="settings">⚙️ Settings</button>
+        <button class="nav-btn" data-act="help">❓ How to play</button>
+      </div>
     </div>
+    <div class="menu-stats" id="menu-stats"></div>
+    <div class="menu-name" id="menu-name"></div>
   </section>
 
-  <section id="controls-screen" class="screen dim" hidden>
+  <!-- PRACTICE PICKER -->
+  <section id="screen-practice" class="screen modal-screen">
     <div class="panel narrow">
-      <header class="panel-head">
-        <h2 class="screen-title">Controls</h2>
-        <div class="panel-actions"><button type="button" class="ghost strong" data-back>Back</button></div>
-      </header>
-      <dl class="keys panel-body">
-        <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Walk (you drag the IV stand with you)</dd>
-        <dt><kbd>Mouse</kbd></dt><dd>Look around. Look down to see your body and the tube.</dd>
-        <dt><kbd>&larr;</kbd><kbd>&uarr;</kbd><kbd>&rarr;</kbd><kbd>&darr;</kbd></dt><dd>Look with the keyboard (good for trackpads)</dd>
-        <dt><kbd>E</kbd> or <kbd>F</kbd></dt><dd>Examine or pick up what you are looking at</dd>
-        <dt><kbd>I</kbd> or <kbd>Tab</kbd></dt><dd>Open your inventory (bigger things take more space)</dd>
-        <dt><kbd>E</kbd> (hold)</dt><dd>Pick a lock (needs a lockpick)</dd>
-        <dt><kbd>L</kbd></dt><dd>Flashlight on / off (once you find one). He can see the light from further away</dd>
-        <dt><kbd>M</kbd></dt><dd>Look at the house map (once you find it)</dd>
-        <dt><kbd>C</kbd></dt><dd>Crouch (hold). Quieter, and harder for him to spot you</dd>
-        <dt><kbd>Shift</kbd></dt><dd>Hurry (hold). Loud, and it tires you out</dd>
-        <dt><kbd>Esc</kbd> or <kbd>P</kbd></dt><dd>Pause</dd>
-        <dt><kbd>Space</kbd></dt><dd>Hold during a cutscene to skip it</dd>
-      </dl>
+      <h2>Practice</h2>
+      <p class="muted">Play one round with 7 easy bots. Nothing counts toward your rank.</p>
+      <div class="pick-list">
+        <button class="pick" data-practice="race"><b>🏁 Race</b><span>A random obstacle course</span></button>
+        <button class="pick" data-practice="tiles"><b>⬢ Tumble Tiles</b><span>Tiles fall after you step on them</span></button>
+        <button class="pick" data-practice="spin"><b>🌀 Spin Cycle</b><span>Jump the sweeper, duck the high bar</span></button>
+      </div>
+      <button class="btn ghost" data-act="back">Back</button>
     </div>
   </section>
 
-  <section id="inventory-screen" class="screen dim" hidden>
-    <div class="inv">
-      <header class="panel-head">
-        <h2 class="screen-title">Inventory</h2>
-        <div class="panel-actions">
-          <span class="inv-keys">Drag to move &middot; <kbd>R</kbd> turn &middot; <kbd>I</kbd> close</span>
-          <button type="button" class="ghost strong" id="btn-inv-close">Close</button>
+  <!-- CUSTOMIZE -->
+  <section id="screen-custom" class="screen side-screen">
+    <div class="panel side">
+      <h2>Your Wobbler</h2>
+      <label class="field">Name <input id="name-input" maxlength="16" spellcheck="false" autocomplete="off"></label>
+      <h3>Colour</h3>
+      <div class="swatches" id="sw-colors"></div>
+      <h3>Hat</h3>
+      <div class="chips" id="sw-hats"></div>
+      <h3>Eyes</h3>
+      <div class="chips" id="sw-eyes"></div>
+      <p class="muted small" id="lock-hint">Locked items unlock as you climb the ranks and win crowns.</p>
+      <button class="btn" data-act="back">Done</button>
+    </div>
+  </section>
+
+  <!-- RANKS -->
+  <section id="screen-ranks" class="screen modal-screen">
+    <div class="panel wide">
+      <div class="panel-head"><h2>Ranked · Season 1</h2><button class="btn ghost small" data-act="back">Back</button></div>
+      <div class="ranks-grid">
+        <div class="rank-current" id="rank-current"></div>
+        <div class="rank-stats" id="rank-stats"></div>
+      </div>
+      <h3>The ladder</h3>
+      <div class="ladder" id="ladder"></div>
+      <details class="how">
+        <summary>How ranked works</summary>
+        <ul>
+          <li><b>Placement matches:</b> your first 5 ranked matches decide your starting rank (as high as Gold I).</li>
+          <li><b>Rank Points (RP):</b> each division needs 100 RP. Better placements earn more RP; a crown gives a +15 bonus.</li>
+          <li><b>Entry cost:</b> from Silver up, each match costs a few RP, so a poor finish can lose points. Bronze never loses RP.</li>
+          <li><b>Skill rating:</b> a hidden Elo-style rating picks bots of your skill. If your skill is above your rank you climb faster; below it, slower.</li>
+          <li><b>Final streak:</b> reach the final in matches in a row for bonus RP.</li>
+          <li><b>Demotion shield:</b> after a promotion you can't drop a division for 3 matches.</li>
+          <li><b>Champion:</b> after Diamond I there are no divisions, your RP just keeps counting.</li>
+        </ul>
+      </details>
+      <h3>Recent matches</h3>
+      <div class="history" id="history"></div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="screen-settings" class="screen modal-screen">
+    <div class="panel narrow">
+      <h2>Settings</h2>
+      <div class="set-row"><span>Music</span><input type="range" min="0" max="1" step="0.05" id="set-music"></div>
+      <div class="set-row"><span>Sound effects</span><input type="range" min="0" max="1" step="0.05" id="set-sfx"></div>
+      <div class="set-row"><span>Camera speed</span><input type="range" min="0.3" max="2.5" step="0.05" id="set-sens"></div>
+      <div class="set-row"><span>Invert camera up/down</span><input type="checkbox" id="set-invert"></div>
+      <div class="set-row"><span>Graphics</span>
+        <select id="set-quality"><option value="0">Low (fastest)</option><option value="1">Medium</option><option value="2">High</option></select>
+      </div>
+      <div class="set-row"><span>Show FPS</span><input type="checkbox" id="set-fps"></div>
+      <p class="muted small">Graphics changes apply from the next round.</p>
+      <div class="danger">
+        <button class="btn danger-btn" id="reset-ranked">Reset ranked progress</button>
+      </div>
+      <button class="btn" data-act="back">Done</button>
+    </div>
+  </section>
+
+  <!-- HOW TO PLAY -->
+  <section id="screen-help" class="screen modal-screen">
+    <div class="panel">
+      <h2>How to play</h2>
+      <div class="help-grid">
+        <div>
+          <h3>Controls</h3>
+          <table class="keys">
+            <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows</td><td>Move</td></tr>
+            <tr><td><kbd>Space</kbd></td><td>Jump</td></tr>
+            <tr><td><kbd>Shift</kbd> or <kbd>E</kbd></td><td>Dive (a quick burst forward, once per jump)</td></tr>
+            <tr><td>Mouse</td><td>Look around (click the game to lock the mouse, or drag)</td></tr>
+            <tr><td><kbd>Esc</kbd> / <kbd>P</kbd></td><td>Pause</td></tr>
+            <tr><td><kbd>F</kbd> (hold)</td><td>Fast-forward while spectating</td></tr>
+          </table>
+          <p class="muted small">On a touchscreen: left thumb moves, drag on the right to look, and use the Jump and Dive buttons.</p>
         </div>
-      </header>
-      <div class="inv-body">
-        <div class="inv-left">
-          <div id="inv-grid" class="inv-grid"></div>
-          <p id="inv-count" class="inv-count"></p>
+        <div>
+          <h3>A match</h3>
+          <ol>
+            <li><b>Round 1, Race:</b> 20 Wobblers, the first 12 over the finish line go through.</li>
+            <li><b>Round 2:</b> a race or a survival round. 6 go through.</li>
+            <li><b>Final:</b> grab the crown first, or be the last one standing.</li>
+          </ol>
+          <p>Fall off in a race and you go back to the last checkpoint flag. In survival rounds, falling knocks you out.</p>
+          <p>Lobbies are filled with bots. In Ranked they are matched to your skill.</p>
         </div>
-        <aside class="inv-side">
-          <div class="inv-status">
-            <canvas id="inv-ecg" width="220" height="70"></canvas>
-            <div class="inv-cond"><span class="label">Condition</span><span class="cond">Caution</span></div>
-          </div>
-          <div class="inv-held">
-            <img id="inv-iv-icon" alt="">
-            <div><span class="label">Left hand</span><strong>IV stand</strong><p>Chained to your chest. It goes everywhere you go and takes no space.</p></div>
-          </div>
-          <div class="inv-detail">
-            <h3 id="inv-name"></h3>
-            <p id="inv-desc"></p>
-            <div id="inv-actions" class="inv-actions"></div>
-          </div>
-          <div class="inv-files">
-            <span class="label">Notes found</span>
-            <div id="inv-notes"></div>
-          </div>
-        </aside>
+      </div>
+      <button class="btn" data-act="back">Got it</button>
+    </div>
+  </section>
+
+  <!-- LOBBY -->
+  <section id="screen-lobby" class="screen modal-screen">
+    <div class="panel wide lobby">
+      <div class="lobby-head">
+        <div id="lobby-emblem"></div>
+        <div>
+          <h2 id="lobby-title">Ranked</h2>
+          <div class="muted" id="lobby-sub"></div>
+        </div>
+      </div>
+      <div class="lobby-grid" id="lobby-grid"></div>
+      <div class="lobby-rounds" id="lobby-rounds"></div>
+      <div class="lobby-foot"><div class="spinner"></div><span id="lobby-status">Getting ready…</span></div>
+    </div>
+  </section>
+
+  <!-- BETWEEN ROUNDS -->
+  <section id="screen-between" class="screen modal-screen">
+    <div class="panel wide">
+      <h2 id="between-title">Round 1 complete</h2>
+      <div class="between-msg" id="between-msg"></div>
+      <div class="qual-grid" id="qual-grid"></div>
+      <div class="next-round" id="next-round"></div>
+      <div class="btn-row">
+        <button class="btn ghost" data-act="quit-match">Leave match</button>
+        <button class="btn go" id="between-go">Next round</button>
       </div>
     </div>
   </section>
 
-  <section id="note-screen" class="screen dim" hidden>
-    <article class="note-paper">
-      <h2 id="note-title"></h2>
-      <p id="note-text"></p>
-      <button type="button" class="ghost strong" id="btn-note-close">Put it down</button>
-    </article>
-  </section>
-
-  <section id="map-screen" class="screen dim" hidden>
-    <div class="map-wrap">
-      <canvas id="map-canvas" width="1200" height="700" aria-label="Map of the house"></canvas>
-      <div class="map-bar"><span class="inv-keys"><kbd>M</kbd> or <kbd>Esc</kbd> to put it away</span><button type="button" class="ghost strong" id="btn-map-close">Put it away</button></div>
+  <!-- RESULTS -->
+  <section id="screen-results" class="screen modal-screen">
+    <div class="panel wide results">
+      <div class="res-top">
+        <div class="res-place" id="res-place"></div>
+        <div class="res-label" id="res-label"></div>
+      </div>
+      <div class="res-rank" id="res-rank"></div>
+      <div class="res-unlocks" id="res-unlocks"></div>
+      <div class="btn-row">
+        <button class="btn ghost" id="res-menu">Main menu</button>
+        <button class="btn go" id="res-again">Play again</button>
+      </div>
     </div>
   </section>
 
-  <section id="click-to-play" class="screen" hidden>
-    <div class="splash-inner">
-      <p class="click-big">Click to take control</p>
-      <p class="warn">Your mouse will be captured so you can look around. Press <kbd>Esc</kbd> to get it back.</p>
+  <!-- IN-ROUND HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-tl" id="hud-round"></div>
+    <div class="hud-tc" id="hud-obj"></div>
+    <div class="hud-tr" id="hud-timer"></div>
+    <div class="hud-bl"><div id="hud-pos"></div><div id="hud-pos-label"></div></div>
+    <div class="hud-spec hidden" id="hud-spec">
+      <span>Watching <b id="hud-spec-name"></b></span>
+      <button class="btn small ghost" id="spec-next">Next</button>
+      <button class="btn small" id="spec-ff">⏩ Hold to fast-forward</button>
+    </div>
+    <div class="hud-hint" id="hud-hint">WASD move · Space jump · Shift dive · Mouse look · Esc pause</div>
+    <button class="pause-btn" id="pause-btn" aria-label="Pause">❚❚</button>
+  </div>
+  <div id="round-intro" class="hidden">
+    <div class="ri-label" id="ri-label"></div>
+    <div class="ri-name" id="ri-name"></div>
+    <div class="ri-type" id="ri-type"></div>
+    <div class="ri-goal" id="ri-goal"></div>
+    <div class="ri-tip" id="ri-tip"></div>
+    <div class="ri-skip">Press Space to skip</div>
+  </div>
+  <div id="countdown"></div>
+  <div id="banner"></div>
+  <div id="toast"></div>
+  <div id="fps" class="hidden"></div>
+
+  <!-- PAUSE -->
+  <section id="screen-pause" class="screen modal-screen">
+    <div class="panel narrow">
+      <h2>Paused</h2>
+      <button class="btn go" id="pause-resume">Resume</button>
+      <button class="btn ghost" id="pause-settings">Settings</button>
+      <button class="btn danger-btn" id="pause-quit">Leave match</button>
+      <p class="muted small" id="pause-note"></p>
+    </div>
+  </section>
+
+  <!-- CONFIRM -->
+  <section id="screen-confirm" class="screen modal-screen">
+    <div class="panel narrow">
+      <h2 id="confirm-title">Are you sure?</h2>
+      <p id="confirm-text"></p>
+      <div class="btn-row">
+        <button class="btn ghost" id="confirm-no">Cancel</button>
+        <button class="btn danger-btn" id="confirm-yes">Yes</button>
+      </div>
     </div>
   </section>
 </div>
 
+<div id="touch">
+  <div class="stick"><div class="knob"></div></div>
+  <button class="tbtn dive">DIVE</button>
+  <button class="tbtn jump">JUMP</button>
+</div>
+
 <script src="js/lib/three.min.js"></script>
-<script src="js/core/util.js"></script>
-<script src="js/core/settings.js"></script>
-<script src="js/core/audio.js"></script>
-<script src="js/core/textures.js"></script>
-<script src="js/core/textures2.js"></script>
-<script src="js/core/textures3.js"></script>
-<script src="js/core/post.js"></script>
-<script src="js/core/fx.js"></script>
-<script src="js/core/input.js"></script>
-<script src="js/world/kit.js"></script>
-<script src="js/world/characters.js"></script>
-<script src="js/world/van.js"></script>
-<script src="js/world/ivstand.js"></script>
-<script src="js/world/street.js"></script>
-<script src="js/world/forest.js"></script>
-<script src="js/world/vaninterior.js"></script>
-<script src="js/world/bathroom.js"></script>
-<script src="js/player/player.js"></script>
-<script src="js/player/inventory.js"></script>
-<script src="js/player/flashlight.js"></script>
-<script src="js/ui/map.js"></script>
-<script src="js/world/level.js"></script>
-<script src="js/world/atmosphere.js"></script>
-<script src="js/world/furniture.js"></script>
-<script src="js/world/house.js"></script>
-<script src="js/ai/pigman.js"></script>
-<script src="js/cutscene/director.js"></script>
-<script src="js/cutscene/intro.js"></script>
+<script src="js/util.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/gfx.js"></script>
+<script src="js/ranked.js"></script>
+<script src="js/cosmetics.js"></script>
+<script src="js/character.js"></script>
+<script src="js/kit.js"></script>
+<script src="js/segments.js"></script>
+<script src="js/arenas.js"></script>
+<script src="js/bots.js"></script>
+<script src="js/round.js"></script>
+<script src="js/match.js"></script>
+<script src="js/menu.js"></script>
+<script src="js/ui.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
