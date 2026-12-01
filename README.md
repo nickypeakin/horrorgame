@@ -1,4 +1,4 @@
-# Wobble Rush
+# LMAObeans
 
 A wobbly 3D obstacle-course party game with a ranked ladder. It runs in a web browser (including a school Chromebook) with nothing to install and no build step. All the 3D models, textures, music and sounds are made by code when the game starts.
 
