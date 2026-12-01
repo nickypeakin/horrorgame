@@ -70,7 +70,20 @@ const Online = (() => {
   }
   function me() {
     const p = game.profile;
-    return { name: p.name, look: { color: p.color, hat: p.hat, eyes: p.eyes } };
+    const b = game.bannerInfo();
+    return { name: p.name, look: { color: p.color, hat: p.hat, eyes: p.eyes }, bn: { bg: b.bg, card: b.card, title: b.title, div: b.div, mpos: b.mpos } };
+  }
+  // a friend's banner: only names of things that exist in this game
+  function cleanBanner(b) {
+    b = b || {};
+    const has = (list, id) => list.some((x) => x.id === id);
+    const div = Number.isInteger(b.div) && b.div >= -1 && b.div <= 15 ? b.div : null;
+    return {
+      bg: has(Cosmetics.BANNERS, b.bg) ? b.bg : 'candy',
+      card: has(Cosmetics.CARDS, b.card) ? b.card : 'none',
+      title: has(Cosmetics.TITLES, b.title) ? b.title : 'none',
+      div, mpos: div === 15 && Number.isInteger(b.mpos) && b.mpos > 0 && b.mpos < 100000 ? b.mpos : 0,
+    };
   }
   // never trust what arrives over the network to be well formed
   function cleanName(n) {
@@ -153,7 +166,7 @@ const Online = (() => {
       }
       conns.set(conn.peer, conn);
       lastSeen.set(conn.peer, now());
-      const mem = { pid: conn.peer, name: cleanName(m.name), look: cleanLook(m.look), host: false };
+      const mem = { pid: conn.peer, name: cleanName(m.name), look: cleanLook(m.look), bn: cleanBanner(m.bn), host: false };
       S.members.push(mem);
       conn.send({ k: 'welcome', pid: conn.peer, code: S.code, inMatch: S.inMatch });
       broadcastParty();
@@ -256,7 +269,7 @@ const Online = (() => {
         break;
       case 'full': fail('That party is full (8 players).'); break;
       case 'party':
-        S.members = Array.isArray(m.members) ? m.members.map((x) => ({ pid: x.pid, name: cleanName(x.name), look: cleanLook(x.look), host: !!x.host })) : [];
+        S.members = Array.isArray(m.members) ? m.members.map((x) => ({ pid: x.pid, name: cleanName(x.name), look: cleanLook(x.look), bn: cleanBanner(x.bn), host: !!x.host })) : [];
         S.bots = m.bots;
         S.inMatch = !!m.inMatch;
         if (!S.inMatch && S.status.startsWith('A match')) S.status = '';

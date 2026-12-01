@@ -61,7 +61,7 @@ const Game = {
 
   loadProfile() {
     const basic = Cosmetics.COLORS.filter((c) => !c.unlock);
-    this.profile = Object.assign({ name: '', color: U.R.pick(basic).hex, hat: 'beanie', eyes: 'round' }, U.store.get('profile', {}));
+    this.profile = Object.assign({ name: '', color: U.R.pick(basic).hex, hat: 'beanie', eyes: 'round', banner: 'candy', card: 'none', title: 'rookie' }, U.store.get('profile', {}));
     if (!this.profile.name) this.profile.name = 'Player' + U.R.int(100, 999);
     this.validateProfile();
   },
@@ -73,6 +73,10 @@ const Game = {
     if (!col || !Cosmetics.unlocked(col, st)) p.color = Cosmetics.COLORS[0].hex;
     if (!Cosmetics.unlocked(Cosmetics.byId(Cosmetics.HATS, p.hat), st)) p.hat = 'beanie';
     if (!Cosmetics.EYES.find((e) => e.id === p.eyes)) p.eyes = 'round';
+    const ok = (list, id) => { const it = list.find((x) => x.id === id); return it && Cosmetics.unlocked(it, st); };
+    if (!ok(Cosmetics.BANNERS, p.banner)) p.banner = 'candy';
+    if (!ok(Cosmetics.CARDS, p.card)) p.card = 'none';
+    if (!ok(Cosmetics.TITLES, p.title)) p.title = 'rookie';
     this.saveProfile();
     if (this.menu) this.menu.buildPlayer();
   },
@@ -106,13 +110,30 @@ const Game = {
     const s = new Set();
     for (const c of Cosmetics.COLORS) if (Cosmetics.unlocked(c, st)) s.add('c:' + c.id);
     for (const h of Cosmetics.HATS) if (Cosmetics.unlocked(h, st)) s.add('h:' + h.id);
+    for (const x of Cosmetics.CARDS) if (Cosmetics.unlocked(x, st)) s.add('k:' + x.id);
+    for (const x of Cosmetics.BANNERS) if (Cosmetics.unlocked(x, st)) s.add('b:' + x.id);
+    for (const x of Cosmetics.TITLES) if (Cosmetics.unlocked(x, st)) s.add('t:' + x.id);
     return s;
+  },
+  // everything your banner shows, for the menu and for friends in a party
+  bannerInfo() {
+    const S = Ranked.state, p = this.profile;
+    return {
+      name: p.name, bg: p.banner, card: p.card, title: p.title,
+      div: S.placementsLeft > 0 ? -1 : S.div, mpos: Ranked.mastersPos(),
+    };
   },
   newUnlocks(before) {
     const after = this.unlockSnapshot();
     const out = [];
-    for (const c of Cosmetics.COLORS) if (after.has('c:' + c.id) && !before.has('c:' + c.id)) out.push(c.name + ' colour');
-    for (const h of Cosmetics.HATS) if (after.has('h:' + h.id) && !before.has('h:' + h.id)) out.push(h.name + ' hat');
+    const add = (list, k, suffix) => {
+      for (const x of list) if (after.has(k + ':' + x.id) && !before.has(k + ':' + x.id)) out.push({ kind: k, id: x.id, label: x.name + suffix });
+    };
+    add(Cosmetics.CARDS, 'k', '');
+    add(Cosmetics.COLORS, 'c', ' colour');
+    add(Cosmetics.HATS, 'h', ' hat');
+    add(Cosmetics.BANNERS, 'b', ' banner');
+    add(Cosmetics.TITLES, 't', ' title');
     return out;
   },
 

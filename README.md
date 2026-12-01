@@ -56,25 +56,35 @@ Ranked and Quick Play lobbies are filled with bots. To play against real people,
 | Gold | III, II, I | 8 |
 | Platinum | III, II, I | 12 |
 | Diamond | III, II, I | 16 |
-| Champion | none, RP keeps counting | 20 |
+| Masters | none: you get a number, #1, #2, #3… | 20 |
 
 - **Placement matches:** your first 5 ranked matches place you (as high as Gold I) based on how you did.
 - **Rank Points (RP):** each division needs 100 RP. You earn RP for your placement (1st = 60, down to 1 for 20th), plus a **+15 crown bonus** for winning. From Silver up, each match has an entry cost, so a poor finish can lose RP.
 - **Skill rating (MMR):** a hidden Elo-style rating that goes up when you beat bots rated above you. Ranked lobbies are filled with bots near your skill rating, and bot skill controls their speed, reaction time and how often they notice hazards. If your skill rating is above your rank you climb faster (skill bonus); if it's below, gains are smaller.
 - **Final streak:** reaching the final in matches in a row adds bonus RP.
 - **Demotion shield:** after a promotion you can't drop a division for 3 matches. Without a shield, going below 0 RP drops you one division (to 75 RP). Bronze never loses RP.
+- **Masters:** after Diamond I there are no divisions. Your RP keeps counting and puts you on the season's **Masters ladder**, so your rank reads "Masters #22" and so on. The other 250 Masters players on that ladder are bot players who keep playing as you do, so your number can move. Newly promoted players start near the bottom; reaching #1 takes a long winning run.
 - **Leaving a ranked match** counts as being knocked out at your current place.
-- The **Ranks** screen shows your rank, the ladder, season stats (matches, crowns, finals, top-3s, average and best place, peak rank, skill rating) and your recent matches.
+- The **Ranks** screen shows your banner and rank, the tier ladder, season stats (matches, crowns, finals, top-3s, average and best place, peak rank, skill rating), your ranked card collection, the Masters ladder (top 10 plus the players around you) and your recent matches.
 - Progress is saved in your browser on that computer. Settings has a button to reset it.
 
-**Rewards:** reaching each tier unlocks a colour and a hat (Propeller at Silver, Horns at Gold, Halo at Platinum, Star Tiara at Diamond, Champion Laurel at Champion). Winning a crown unlocks the Crown hat, 5 crowns the Top Hat.
+**Rewards:** reaching each tier unlocks a colour and a hat (Propeller at Silver, Horns at Gold, Halo at Platinum, Star Tiara at Diamond, Masters Laurel at Masters). Winning a crown unlocks the Crown hat, 5 crowns the Top Hat.
+
+### Ranked cards, banners and titles
+
+- **Ranked cards:** reaching a rank for the first time earns its card: Bronze, Silver, Gold, Platinum, Diamond and Masters, plus special **Masters Top 10** and **Masters #1** cards. They're kept in your collection on the Ranks screen.
+- **Your banner** is your nameplate. It shows your name, an equipped ranked card, a title, and your rank (with your Masters number once you're there). It's on the main menu (click it to change it), on the Ranks screen, and in online parties your friends see it.
+- **Customise it** in **Style → Banner**: pick a background, equip a ranked card and choose a title.
+  - **Backgrounds:** Candy, Sky, Mint, Grape and Night to start; Party Stripes (5 matches), Best Friends (a match with friends), Confetti (first crown), Royal (5 crowns), one per rank (Bronze Shine … Masters Flame) and Number One for the Masters #1.
+  - **Titles:** Rookie, Professional Wobbler and Full of Beans to start; Party Animal, Regular, Marathon Runner, First Crown, Crown Collector, Finalist, one per rank (Bronze Brawler, Silver Sprinter, Golden Bean, Platinum Pro, Diamond Dasher, Master Bean), Top 10 Master and The #1 Master.
+- New cards, backgrounds and titles appear on the results screen the moment you unlock them.
 
 ## Other modes
 
 - **Play with Friends:** online parties, see above.
 - **Quick Play:** the same 3-round match with relaxed bots and nothing on the line.
 - **Practice:** pick Race, Tumble Tiles or Spin Cycle and play one round with 7 easy bots.
-- **Style:** pick your name, colour, hat and eyes.
+- **Style:** pick your name, colour, hat and eyes, and design your banner.
 
 ## Controls
 

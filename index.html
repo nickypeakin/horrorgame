@@ -48,7 +48,7 @@
       </div>
     </div>
     <div class="menu-stats" id="menu-stats"></div>
-    <div class="menu-name" id="menu-name"></div>
+    <button class="menu-banner" id="menu-banner" data-act="banner" title="Customise your banner"></button>
   </section>
 
   <!-- PRACTICE PICKER -->
@@ -109,15 +109,30 @@
   <!-- CUSTOMIZE -->
   <section id="screen-custom" class="screen side-screen">
     <div class="panel side">
-      <h2>Your Wobbler</h2>
+      <h2>Your Style</h2>
       <label class="field">Name <input id="name-input" maxlength="16" spellcheck="false" autocomplete="off"></label>
-      <h3>Colour</h3>
-      <div class="swatches" id="sw-colors"></div>
-      <h3>Hat</h3>
-      <div class="chips" id="sw-hats"></div>
-      <h3>Eyes</h3>
-      <div class="chips" id="sw-eyes"></div>
-      <p class="muted small" id="lock-hint">Locked items unlock as you climb the ranks and win crowns.</p>
+      <div class="tabs">
+        <button class="tab sel" data-tab="look">Wobbler</button>
+        <button class="tab" data-tab="banner">Banner</button>
+      </div>
+      <div id="tab-look">
+        <h3>Colour</h3>
+        <div class="swatches" id="sw-colors"></div>
+        <h3>Hat</h3>
+        <div class="chips" id="sw-hats"></div>
+        <h3>Eyes</h3>
+        <div class="chips" id="sw-eyes"></div>
+      </div>
+      <div id="tab-banner" class="hidden">
+        <div class="banner-preview" id="banner-preview"></div>
+        <h3>Ranked card</h3>
+        <div class="card-picks" id="sw-cards"></div>
+        <h3>Background</h3>
+        <div class="bg-picks" id="sw-banners"></div>
+        <h3>Title</h3>
+        <div class="chips" id="sw-titles"></div>
+      </div>
+      <p class="muted small" id="lock-hint">Locked items unlock as you climb the ranks, win crowns and play with friends.</p>
       <button class="btn" data-act="back">Done</button>
     </div>
   </section>
@@ -141,9 +156,14 @@
           <li><b>Skill rating:</b> a hidden Elo-style rating picks bots of your skill. If your skill is above your rank you climb faster; below it, slower.</li>
           <li><b>Final streak:</b> reach the final in matches in a row for bonus RP.</li>
           <li><b>Demotion shield:</b> after a promotion you can't drop a division for 3 matches.</li>
-          <li><b>Champion:</b> after Diamond I there are no divisions, your RP just keeps counting.</li>
+          <li><b>Masters:</b> after Diamond I there are no divisions. Your RP keeps counting and puts you on the Masters ladder: you become Masters #1, #2, #3…</li>
+          <li><b>Ranked cards:</b> reaching each rank for the first time earns its card (plus special cards for the Masters top 10 and #1). Equip one on your banner.</li>
         </ul>
       </details>
+      <h3>Ranked cards</h3>
+      <div class="card-collection" id="card-collection"></div>
+      <h3>Masters ladder · Season 1</h3>
+      <div class="mladder" id="mladder"></div>
       <h3>Recent matches</h3>
       <div class="history" id="history"></div>
     </div>

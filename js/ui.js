@@ -19,7 +19,7 @@ const UI = (() => {
     const tier = unr ? null : Ranked.TIERS[Ranked.tierOf(div)];
     const c1 = unr ? '#ddd6f3' : tier.color, c2 = unr ? '#8a80a8' : tier.dark;
     const id = 'emb' + (uid++);
-    const champ = !unr && div >= Ranked.CHAMPION;
+    const champ = !unr && div >= Ranked.MASTERS;
     const outer = champ
       ? 'M50 2 L62 14 L80 10 L84 30 L98 42 L88 58 L92 78 L72 82 L60 98 L50 88 L40 98 L28 82 L8 78 L12 58 L2 42 L16 30 L20 10 L38 14 Z'
       : 'M50 4 L88 17 L85 60 Q80 83 50 96 Q20 83 15 60 L12 17 Z';
@@ -64,8 +64,44 @@ const UI = (() => {
   function rankLabel() {
     const S = Ranked.state;
     if (S.placementsLeft > 0) return { div: -1, name: 'Unranked', rp: `Placements: ${Ranked.PLACEMENTS - S.placementsLeft} / ${Ranked.PLACEMENTS} played`, frac: (Ranked.PLACEMENTS - S.placementsLeft) / Ranked.PLACEMENTS };
-    if (S.div >= Ranked.CHAMPION) return { div: S.div, name: 'Champion', rp: S.rp + ' RP', frac: 1 };
+    if (S.div >= Ranked.MASTERS) {
+      const pos = Ranked.mastersPos();
+      return { div: S.div, name: 'Masters #' + pos, rp: `${S.rp} RP · #${pos} of ${Ranked.LADDER_SIZE + 1}`, frac: 1, mpos: pos };
+    }
     return { div: S.div, name: Ranked.divName(S.div), rp: `${S.rp} / 100 RP`, frac: S.rp / 100 };
+  }
+
+  // ---------------- ranked cards and banners ----------------
+  function rankCard(id, o) {
+    o = o || {};
+    const c = Cosmetics.CARDS.find((x) => x.id === id);
+    const size = o.size ? ' ' + o.size : '';
+    if (!c || c.id === 'none') return `<div class="rcard empty${size}"><span>No card</span></div>`;
+    const ti = Math.max(0, Ranked.TIERS.findIndex((t) => t.id === c.tier));
+    const t = Ranked.TIERS[ti];
+    const div = ti === 5 ? Ranked.MASTERS : ti * 3;
+    return `<div class="rcard t-${c.tier}${c.special ? ' special' : ''}${size}${o.locked ? ' locked' : ''}" style="--c1:${t.color};--c2:${t.dark}">
+      <div class="rc-frame"></div><div class="rc-shine"></div>
+      <div class="rc-top">SEASON ${Ranked.SEASON}</div>
+      <div class="rc-emb">${emblem(div, { noPips: true })}</div>
+      ${c.special ? `<div class="rc-special">${c.special}</div>` : ''}
+      <div class="rc-name">${t.name.toUpperCase()}</div></div>`;
+  }
+  // b: { name, bg, card, title, div, mpos }
+  function bannerHTML(b, o) {
+    o = o || {};
+    const bg = Cosmetics.BANNERS.find((x) => x.id === b.bg) || Cosmetics.BANNERS[0];
+    const title = Cosmetics.TITLES.find((x) => x.id === b.title);
+    const tt = title && title.id !== 'none' ? title.name : '';
+    let rk = '';
+    if (b.div != null) {
+      const nm = b.div < 0 ? 'Unranked' : b.div >= Ranked.MASTERS ? 'Masters' + (b.mpos ? ' #' + b.mpos : '') : Ranked.divName(b.div);
+      rk = `<div class="pb-rank">${emblem(b.div)}<span>${nm}</span></div>`;
+    }
+    const card = b.card && b.card !== 'none' ? `<div class="pb-card">${rankCard(b.card, { size: 'mini' })}</div>` : '';
+    return `<div class="pbanner${o.small ? ' small' : ''}" style="background:${bg.css}">${card}`
+      + `<div class="pb-main"><div class="pb-name">${U.esc(b.name)}${o.you ? ' <i>(you)</i>' : ''}${o.tag ? ` <span class="friend-tag">${o.tag}</span>` : ''}</div>`
+      + `${tt ? `<div class="pb-title">${U.esc(tt)}</div>` : ''}</div>${rk}</div>`;
   }
 
   // ---------------- screens ----------------
@@ -98,6 +134,7 @@ const UI = (() => {
       game.profile.name = v.trim() || 'Player';
       game.saveProfile();
       refreshMenu();
+      $('banner-preview').innerHTML = bannerHTML(game.bannerInfo());
     });
     // settings
     const S = game.settings;
@@ -145,7 +182,8 @@ const UI = (() => {
       case 'casual': game.startMatch('casual'); break;
       case 'party': openParty(); break;
       case 'practice': backTarget = 'menu'; show('practice'); break;
-      case 'custom': backTarget = 'menu'; openCustom(); break;
+      case 'custom': backTarget = 'menu'; openCustom('look'); break;
+      case 'banner': backTarget = 'menu'; openCustom('banner'); break;
       case 'ranks': backTarget = 'menu'; openRanks(); break;
       case 'settings': backTarget = 'menu'; openSettings(); break;
       case 'help': backTarget = 'menu'; show('help'); break;
@@ -184,15 +222,20 @@ const UI = (() => {
     const S = Ranked.state;
     $('menu-stats').innerHTML = `<div class="stat-chip">👑 ${S.all.crowns}</div><div class="stat-chip">🎮 ${S.all.matches} played</div>`
       + (S.placementsLeft === 0 ? `<div class="stat-chip">Peak: ${Ranked.divName(S.peakDiv)}</div>` : '');
-    $('menu-name').textContent = game.profile.name;
+    $('menu-banner').innerHTML = bannerHTML(game.bannerInfo());
     const O = Online.state;
     $('menu-party-sub').textContent = O.role ? `In party ${O.code} · ${O.members.length} player${O.members.length === 1 ? '' : 's'}` : 'Host or join an online party';
   }
 
   // ---------------- customise ----------------
-  function openCustom() {
+  let customTab = 'look';
+  function openCustom(tab) {
+    customTab = tab || customTab;
     show('custom');
     $('name-input').value = game.profile.name;
+    document.querySelectorAll('#screen-custom .tab').forEach((b) => {
+      b.onclick = () => { Sfx.play('click'); customTab = b.getAttribute('data-tab'); buildCustom(); };
+    });
     buildCustom();
   }
   function buildCustom() {
@@ -226,6 +269,38 @@ const UI = (() => {
     };
     chips($('sw-hats'), Cosmetics.HATS, 'hat');
     chips($('sw-eyes'), Cosmetics.EYES, 'eyes');
+    chips($('sw-titles'), Cosmetics.TITLES, 'title');
+    document.querySelectorAll('#screen-custom .tab').forEach((b) => b.classList.toggle('sel', b.getAttribute('data-tab') === customTab));
+    $('tab-look').classList.toggle('hidden', customTab !== 'look');
+    $('tab-banner').classList.toggle('hidden', customTab !== 'banner');
+    $('banner-preview').innerHTML = bannerHTML(game.bannerInfo());
+    // ranked cards
+    const cards = $('sw-cards');
+    cards.innerHTML = '';
+    for (const c of Cosmetics.CARDS) {
+      const ok = Cosmetics.unlocked(c, stats);
+      const b = U.el('button', 'card-pick' + (p.card === c.id ? ' sel' : '') + (ok ? '' : ' locked'), rankCard(c.id, { size: 'small', locked: !ok }));
+      b.title = ok ? c.name : c.name + ' (' + Cosmetics.requirement(c) + ')';
+      b.onclick = () => {
+        if (!ok) { Sfx.play('bump'); toast('🔒 ' + c.name + ': ' + Cosmetics.requirement(c)); return; }
+        Sfx.play('click'); p.card = c.id; game.saveProfile(); buildCustom(); refreshMenu();
+      };
+      cards.appendChild(b);
+    }
+    // banner backgrounds
+    const bgs = $('sw-banners');
+    bgs.innerHTML = '';
+    for (const it of Cosmetics.BANNERS) {
+      const ok = Cosmetics.unlocked(it, stats);
+      const b = U.el('button', 'bg-pick' + (p.banner === it.id ? ' sel' : '') + (ok ? '' : ' locked'), `<span>${U.esc(it.name)}</span>`);
+      b.style.background = it.css;
+      b.title = ok ? it.name : it.name + ' (' + Cosmetics.requirement(it) + ')';
+      b.onclick = () => {
+        if (!ok) { Sfx.play('bump'); toast('🔒 ' + it.name + ': ' + Cosmetics.requirement(it)); return; }
+        Sfx.play('click'); p.banner = it.id; game.saveProfile(); buildCustom(); refreshMenu();
+      };
+      bgs.appendChild(b);
+    }
   }
 
   // ---------------- ranks ----------------
@@ -236,7 +311,7 @@ const UI = (() => {
     let extra = '';
     if (S.placementsLeft === 0 && S.shield > 0) extra = `<div class="muted small">🛡️ Demotion shield: ${S.shield} match${S.shield > 1 ? 'es' : ''}</div>`;
     if (S.placementsLeft > 0) extra = '<div class="muted small">Play your placement matches to get a rank</div>';
-    $('rank-current').innerHTML = `${emblem(r.div)}<div class="rname">${r.name}</div>
+    $('rank-current').innerHTML = `${bannerHTML(game.bannerInfo(), { small: true })}${emblem(r.div)}<div class="rname">${r.name}</div>
       <div class="rp-bar"><div class="rp-fill" style="width:${Math.round(r.frac * 100)}%"></div></div>
       <div class="small"><b>${r.rp}</b></div>${extra}`;
     const rs = S.ranked;
@@ -249,14 +324,36 @@ const UI = (() => {
     const lad = $('ladder');
     lad.innerHTML = '';
     Ranked.TIERS.forEach((t, i) => {
-      const div = i === 5 ? Ranked.CHAMPION : i * 3 + 2;
+      const div = i === 5 ? Ranked.MASTERS : i * 3 + 2;
       const curT = S.placementsLeft === 0 ? Ranked.tierOf(S.div) : -1;
       const cls = 'ladder-tier' + (curT === i ? ' cur' : '') + (curT > i ? ' done' : '');
-      const sub = i === 5 ? 'No divisions' : 'III · II · I';
+      const sub = i === 5 ? 'Numbered #1, #2…' : 'III · II · I';
       const cost = t.entry ? `Entry −${t.entry} RP` : 'No RP loss';
       const el = U.el('div', cls, `${emblem(div, { noPips: true })}<b>${t.name}</b><span>${sub}</span><span>${cost}</span>`);
       lad.appendChild(el);
     });
+    // ranked card collection
+    const stats = Ranked.unlockStats();
+    const coll = $('card-collection');
+    coll.innerHTML = '';
+    for (const c of Cosmetics.CARDS) {
+      if (c.id === 'none') continue;
+      const ok = Cosmetics.unlocked(c, stats);
+      const eq = game.profile.card === c.id;
+      const el = U.el('div', 'coll-card' + (ok ? '' : ' locked'), rankCard(c.id, { size: 'small', locked: !ok })
+        + `<b>${U.esc(c.name)}</b><span>${ok ? (eq ? '✔ Equipped' : 'Tap to equip') : '🔒 ' + U.esc(Cosmetics.requirement(c))}</span>`);
+      if (ok) el.onclick = () => { Sfx.play('click'); game.profile.card = eq ? 'none' : c.id; game.saveProfile(); refreshMenu(); openRanks(); };
+      coll.appendChild(el);
+    }
+    // Masters ladder
+    const v = Ranked.ladderView(2);
+    const inM = S.div >= Ranked.MASTERS && S.placementsLeft === 0;
+    const row = (x) => `<div class="ml-row${x.you ? ' you' : ''}"><b>#${x.pos}</b><span class="dot" style="background:#${(x.you ? game.profile.color : Cosmetics.COLORS[x.c || 0].hex).toString(16).padStart(6, '0')}"></span>`
+      + `<span class="nm">${x.you ? U.esc(game.profile.name) + ' (you)' : U.esc(x.name)}</span><span>${x.rp} RP</span></div>`;
+    $('mladder').innerHTML = `<div class="ml-note">${inM ? `You are <b>#${Ranked.mastersPos()}</b> of ${v.size} Masters players.` : 'Reach Masters to get your own number on this ladder.'}`
+      + (S.bestMastersPos ? ` Best ever: <b>#${S.bestMastersPos}</b>.` : '') + '</div>'
+      + v.top.map(row).join('') + (v.near.length ? '<div class="ml-gap">⋯</div>' + v.near.map(row).join('') : '')
+      + '<div class="muted small">The other Masters players are bots, like everyone you race in Ranked. They keep playing as you do, so your number can move.</div>';
     const h = $('history');
     h.innerHTML = '';
     if (!S.history.length) h.innerHTML = '<div class="muted">No matches yet. Go play!</div>';
@@ -500,9 +597,10 @@ const UI = (() => {
       <div class="rp-bar"><div class="rp-fill" id="res-fill"></div></div>
       <div class="res-rp-text" id="res-rp-text"></div>
       <ul class="res-lines" id="res-lines"></ul>
+      ${after.div >= Ranked.MASTERS ? `<div class="res-mpos">Masters ladder: ${before.mpos ? '#' + before.mpos : 'new'} → <b>#${after.mpos}</b></div>` : ''}
       <div class="res-mmr">Skill rating ${Math.round(R.before.mmr)} → ${Math.round(Ranked.state.mmr)} (${R.mmrDelta >= 0 ? '+' : ''}${R.mmrDelta})</div></div>`;
     const fill = $('res-fill'), txt = $('res-rp-text');
-    const champ = (d) => d >= Ranked.CHAMPION;
+    const champ = (d) => d >= Ranked.MASTERS;
     const setBar = (div, rp) => {
       fill.style.width = (champ(div) ? 100 : U.clamp(rp, 0, 100)) + '%';
       txt.textContent = champ(div) ? Math.round(rp) + ' RP' : Math.round(rp) + ' / 100 RP';
@@ -539,7 +637,7 @@ const UI = (() => {
         if (champ(before.div)) { tween(before.rp, after.rp, 700, (v) => setBar(before.div, v)); return; }
         tween(before.rp, 100, 600, (v) => setBar(before.div, v), () => {
           Sfx.play('promote');
-          swap(after.div, after.div >= Ranked.CHAMPION ? '🏆 CHAMPION!' : '⬆ PROMOTED!', 'up');
+          swap(after.div, after.div >= Ranked.MASTERS ? '🏆 MASTERS!' : '⬆ PROMOTED!', 'up');
           setBar(after.div, 0);
           later(() => tween(0, after.rp, 700, (v) => setBar(after.div, v), () => showUnlocks(sum.unlocks, 200)), 500);
         });
@@ -597,7 +695,10 @@ const UI = (() => {
     if (!list || !list.length) return;
     later(() => {
       const un = $('res-unlocks');
-      for (const u of list) un.appendChild(U.el('div', 'unlock', '🔓 Unlocked ' + U.esc(u)));
+      for (const u of list) {
+        if (u.kind === 'k') un.appendChild(U.el('div', 'unlock card-unlock', rankCard(u.id, { size: 'small' }) + '<b>New ranked card!</b><span>' + U.esc(u.label) + '</span>'));
+        else un.appendChild(U.el('div', 'unlock', '🔓 Unlocked ' + U.esc(u.label || String(u))));
+      }
       Sfx.play('qualify');
     }, delay);
   }
@@ -671,9 +772,9 @@ const UI = (() => {
     const mem = $('party-members');
     mem.innerHTML = '';
     for (const m of O.members) {
-      const col = '#' + (m.look && Number.isFinite(m.look.color) ? m.look.color : 0xff6fb5).toString(16).padStart(6, '0');
       const you = m.pid === O.myPid;
-      mem.appendChild(U.el('div', 'lp' + (you ? ' me' : ''), `<span class="dot" style="background:${col}"></span><span class="nm">${U.esc(m.name)}${you ? ' (you)' : ''}</span>${m.host ? '<span class="friend-tag">host</span>' : ''}`));
+      const bn = m.bn || { bg: 'candy', card: 'none', title: 'none', div: null };
+      mem.appendChild(U.el('div', 'pm', bannerHTML({ name: m.name, bg: bn.bg, card: bn.card, title: bn.title, div: bn.div, mpos: bn.mpos }, { small: true, you, tag: m.host ? 'host' : '' })));
     }
     const isHost = O.role === 'host';
     const bots = $('party-bots');
@@ -699,7 +800,7 @@ const UI = (() => {
   }
 
   return Object.assign(api, {
-    init, show, hideAll, refreshMenu, emblem, lobby, roundUI, roundIntro, roundIntroHide, countdown, banner, toast, hud,
+    init, show, hideAll, refreshMenu, emblem, rankCard, bannerHTML, lobby, roundUI, roundIntro, roundIntroHide, countdown, banner, toast, hud,
     consumeNextSpectate, pauseScreen, between, results, setFps, clearTimers, openParty, partyUpdate, partyResults,
   });
 })();
