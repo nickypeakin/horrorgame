@@ -89,7 +89,7 @@
     };
     if (type === 'normal') {
       skull(mats.skin, true);
-      const hairMat = K.lam(o.hair);
+      const hairMat = K.lam(o.hair, { map: T.hairN() });
       const hair = partialSphere(0.113, 0, Math.PI * 2, 0, Math.PI * 0.52, hairMat);
       hair.scale.set(0.93, 1.04, 1.04); hair.position.set(0, 0.118, 0.006); h.add(hair);
       const fringe = blob(h, 0.07, 1.15, 0.35, 0.6, hairMat, 0.01, 0.17, -0.07, 10);
@@ -191,7 +191,7 @@
       lowerArm: K.lam(o.sleeve === 'long' ? o.shirt : o.skin, { map: o.sleeve === 'long' ? o.shirtMap : T.skin() }),
       hand: K.lam(o.glove != null ? o.glove : o.skin, { map: o.glove != null ? null : T.skin() }),
       pants: K.lam(o.pants, { map: T.cloth('#8a8a8a', 2) }),
-      shoes: K.lam(o.shoes),
+      shoes: K.lam(o.shoes, { map: T.leatherN() }),
     };
     const root = new THREE.Group();
     root.name = o.name;

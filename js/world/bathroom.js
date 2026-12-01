@@ -87,7 +87,8 @@
       K.boxMM(scene, X0, 1.28, Z1 - 0.02, 0.2, 1.33, Z1, trimTile);
       K.boxMM(scene, 1.0, 1.28, Z1 - 0.02, X1, 1.33, Z1, trimTile);
 
-      const enamel = K.phong(0xe0dccd, { map: T.enamel(), shininess: 40, specular: 0x444444 });
+      const enamel = K.phong(0xe0dccd, { map: T.enamel(), shininess: 40, specular: 0x444444 }); enamel.userData.env = 0.14;
+      const glaze = K.phong(0xc4bea8, { map: T.crazingN(), shininess: 45, specular: 0x333333 }); glaze.userData.env = 0.12;
       const chrome = K.mats.chrome;
       const rustMetal = K.lam(0x6a5444, { map: T.metal() });
       const stainMat = new THREE.MeshLambertMaterial({ map: stainTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -140,10 +141,10 @@
       K.boxMM(toilet, 0.74, 0.42, Z0, 1.16, 0.82, -1.2, enamel);
       K.boxMM(toilet, 0.72, 0.82, Z0, 1.18, 0.86, -1.18, enamel);
       const bowl = K.cyl(toilet, 0.19, 0.14, 0.4, enamel, 0.95, 0.2, -0.95, 14); bowl.scale.z = 1.3;
-      const seat = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.03, 6, 16), K.lam(0xbab49e));
+      const seat = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.03, 8, 20), glaze);
       seat.rotation.x = Math.PI / 2; seat.scale.y = 1.28; seat.position.set(0.95, 0.41, -0.93); toilet.add(seat);
       K.cyl(toilet, 0.13, 0.13, 0.005, K.lam(0x3a2c15), 0.95, 0.36, -0.93, 12).scale.z = 1.25;
-      const lid = K.rbox(toilet, 0.36, 0.42, 0.03, K.lam(0xbab49e), 0.95, 0.63, -1.17);
+      const lid = K.rbox(toilet, 0.36, 0.42, 0.03, glaze, 0.95, 0.63, -1.17);
       lid.rotation.x = -0.12;
 
       // ---- radiator under the window ----
@@ -246,7 +247,7 @@
       K.cyl(tray, 0.15, 0.17, 0.03, K.mats.darkMetal, 0, 0.015, 0, 10);
       K.boxMM(tray, -0.22, 0.9, -0.16, 0.22, 0.92, 0.16, chrome);
       const trayItems = new THREE.Group(); tray.add(trayItems);
-      const steel = K.phong(0xc8ccd0, { shininess: 100, specular: 0xffffff });
+      const steel = K.phong(0xc8ccd0, { shininess: 100, specular: 0xffffff }); steel.userData.env = 0.35;
       [[-0.12, -0.05, 0.3], [-0.05, 0.06, -0.2], [0.04, -0.02, 0.1]].forEach(([x, z, r]) => {
         const it = K.rbox(trayItems, 0.16, 0.006, 0.012, steel, x, 0.925, z); it.rotation.y = r;
       });

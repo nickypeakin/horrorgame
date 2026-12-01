@@ -14,6 +14,8 @@
     glass: K.phong(0x0b0f13, { shininess: 120, specular: 0x8899aa }),
     rubber: K.lam(0x121212),
   };
+  // how much each shiny material reflects (see Atmos.applyEnv)
+  K.mats.chrome.userData.env = 0.35; K.mats.darkMetal.userData.env = 0.15; K.mats.glass.userData.env = 0.3;
 
   // Box-mapped UVs in metres: every face shows the texture at its real size (tile = metres per
   // repeat), with u running along the face's longer side so wood grain follows boards and legs.

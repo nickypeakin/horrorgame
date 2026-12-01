@@ -5,7 +5,7 @@
   const U = G.U, S = G.Settings, A = G.Audio, FX = G.FX, I = G.Input;
   const game = { state: 'loading', pausedFrom: null, flags: {}, notes: [] };
   G.game = game;
-  let renderer, camera, scenes, cast, player, director, ctx, house, pig, flash;
+  let renderer, camera, scenes, cast, player, director, ctx, house, pig, flash, dust;
   let activeKey = 'forest';
   let last = 0, simTime = 0, titleT = 0, skipHold = 0, skipShow = 0, fpsAcc = 0, fpsFrames = 0;
   let shadowsOn = false;
@@ -38,6 +38,12 @@
       const B = scenes.bath;
       B.lights.bulb.castShadow = want;
       B.lights.work.castShadow = want;
+      if (flash) { // on High the flashlight throws real shadows
+        flash.light.castShadow = want;
+        flash.light.shadow.mapSize.set(1024, 1024);
+        flash.light.shadow.bias = -0.0006;
+        flash.light.shadow.camera.near = 0.15; flash.light.shadow.camera.far = 15;
+      }
       [scenes.bath.scene].concat(Object.keys(cast).map((k) => cast[k].root)).forEach((root) => root.traverse((o) => {
         if (o.isMesh && !o.material.transparent && o.material.blending === THREE.NormalBlending) { o.castShadow = want; o.receiveShadow = want; }
         if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { m.needsUpdate = true; });
@@ -742,6 +748,7 @@
         if (game.state === 'play') lightRef.copy(player.pos);
         if (game.state === 'cctv') { lightRef.copy(house.L.cams[cctvIndex].cam.position); lightRef.y -= 2.2; }
         house.L.update(dt, simTime, lightRef);
+        dust.update(simTime, game.state === 'cctv' ? house.L.cams[cctvIndex].cam : camera, house.L, [scenes.bath.lights.bulb, scenes.bath.lights.work], flash, renderer.getPixelRatio());
         house.hemi.intensity = scenes.bath.mode === 'surgery' ? 0.04 : 0.3 + 0.32 * house.outside;
         if (game.state === 'play' || game.state === 'cctv') {
           // ticking clocks you can hear
@@ -788,6 +795,9 @@
     house = G.House.build(scenes.bath);
     player.level = house.L;
     pig = G.Pigman.create(scenes.bath.scene, house.L, cast);
+    dust = G.Atmos.dust(scenes.bath.scene);
+    // shiny metal, glass and porcelain reflect a little generated room
+    G.Atmos.applyEnv(Object.keys(scenes).map((k) => scenes[k].scene).concat(Object.keys(cast).map((k) => cast[k].root)));
     pig.caughtCb = onCaught;
     for (let i = 0; i < house.desk.screens.length; i++) {
       const rt = new THREE.WebGLRenderTarget(192, 144);

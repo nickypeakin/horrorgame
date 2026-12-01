@@ -406,7 +406,7 @@
           if (kind === 'red') { color = 0xff3020; intensity = 1.0; }
         } else if (kind === 'shade') {
           K.cyl(g, 0.004, 0.004, 0.5, m.black, 0, 0.25, 0, 4);
-          shadeMat = K.lam(0xd8c49a, { side: THREE.DoubleSide, emissive: 0x3a2a10 });
+          shadeMat = K.lam(0xd8c49a, { map: T.fabric('linen'), side: THREE.DoubleSide, emissive: 0x3a2a10 });
           K.cyl(g, 0.08, 0.22, 0.2, shadeMat, 0, -0.08, 0, 14, 1).material = shadeMat;
           glow = K.glow(g, 0xffc880, 0.9, 0, -0.18, 0, 0.6);
         } else if (kind === 'chandelier') {
@@ -424,7 +424,7 @@
           glow.scale.set(1.8, 0.4, 1);
           color = o.color || 0xd8e4ff; intensity = o.intensity || 1.2; dist = o.dist || 7;
         } else if (kind === 'lamp') { // table / floor lamp
-          shadeMat = K.lam(0xd8c49a, { side: THREE.DoubleSide, emissive: 0x4a3418 });
+          shadeMat = K.lam(0xd8c49a, { map: T.fabric('linen'), side: THREE.DoubleSide, emissive: 0x4a3418 });
           K.cyl(g, 0.012, 0.012, o.pole || 0.3, m.brass, 0, -(o.pole || 0.3) / 2, 0, 6);
           K.cyl(g, 0.08, 0.06, 0.03, m.brass, 0, -(o.pole || 0.3), 0, 10);
           K.cyl(g, 0.09, 0.16, 0.2, shadeMat, 0, 0.06, 0, 14, 1).material = shadeMat;
@@ -716,7 +716,7 @@
       P('lockpick', ftab, 0.2, 0.88, 0.0, { rot: 1.2 });
       K.cyl(root, 0.025, 0.025, 1.8, m.walnut, 2.8, GR + 0.9, 12.6, 6); // coat rack
       [0, 2, 4].forEach((a) => { const hk = K.rbox(root, 0.25, 0.02, 0.02, m.walnut, 2.8 + Math.cos(a) * 0.1, GR + 1.75, 12.6 + Math.sin(a) * 0.1); hk.rotation.y = a; });
-      const coat = K.sphere(root, 0.2, m.black, 2.8, GR + 1.3, 12.52, 10, 8); coat.scale.set(0.8, 2.3, 0.45);
+      const coat = K.sphere(root, 0.2, mat('coat', () => K.lam(0x2a2a30, { map: T.fabric('tweed') })), 2.8, GR + 1.3, 12.52, 12, 10); coat.scale.set(0.8, 2.3, 0.45);
       pic('foyer', 'w', 9.5, 1.75, 7, 0.4, 0.55); pic('foyer', 'e', 7.0, 1.7, 21);
       F.trashBag(root, -2.7, GR, 12.4); F.trashBag(root, -2.2, GR, 12.6, 0.8);
       F.debris(root, -3.0, 4.0, 3.0, 12.8, GR, 22, 14);
@@ -1147,6 +1147,8 @@
 
       // ---------- soft shadows under furniture + darker corners (fake ambient occlusion) ----------
       buildShadows();
+      G.Atmos.grime(L, groups, wallPieces); // stains, mould, cracks, handprints, dirt, boot prints
+      G.Atmos.moonlight(L, groups); // light through the gaps in the window boards
       function buildShadows() {
         const quads = {};
         const add = (id, kind, pts) => {

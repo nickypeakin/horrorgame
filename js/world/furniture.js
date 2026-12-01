@@ -17,13 +17,16 @@
       floral: K.lam(0xffffff, { map: T.variant(T.wallpaper('rose'), 0.8, 0.8) }), olive: GM.fabric('corduroy'),
       mattress: GM.ticking(), sheet: GM.fabric('linen'), blanket: GM.knit('#7a5068'),
       steel: GM.steel(), dark: GM.steel('dark'), chrome: K.mats.chrome,
-      rust: GM.rust(), black: K.lam(0x141414), brass: K.phong(0xb08a3a, { shininess: 90, specular: 0x886633 }),
-      porcelain: K.phong(0xdcd8cc, { shininess: 50 }), brick, glass: K.mats.glass,
+      rust: GM.rust(), black: K.lam(0x141414), brass: K.phong(0xb08a3a, { map: T.tarnishN(), shininess: 90, specular: 0x886633 }),
+      porcelain: K.phong(0xdcd8cc, { map: T.crazingN(), shininess: 50 }), brick, glass: K.mats.glass,
+      bag: K.phong(0x161616, { shininess: 70, specular: 0x3a3a3a, bumpMap: T.wrinkle(), bumpScale: 0.012 }),
+      box: K.lam(0xffffff, { map: T.cardboard() }), linen: GM.fabric('linen'),
       paper: K.lam(0xd8cfb4), ash: K.lam(0x2a2826), white: K.lam(0xe8e6e0),
       books: [0, 1, 2, 3, 4, 5].map(() => GM.spines()),
       cream: K.lam(0xd8ccb0), toy: ['#b04040', '#4060a0', '#d0a030', '#40904a'].map((c) => GM.painted(c)),
       leather: GM.fabric('leather'),
     };
+    M.brass.userData.env = 0.22; M.porcelain.userData.env = 0.15;
     return M;
   }
   F.mats = mats;
@@ -470,7 +473,7 @@
         if (R() < 0.35) continue;
         const px = -W / 2 + 0.15 + R() * (W - 0.3);
         if (R() < 0.5) K.cyl(g, 0.05, 0.05, 0.14, R() < 0.5 ? K.lam(0x7a6a40) : K.phong(0x9ab08a, { transparent: true, opacity: 0.6, depthWrite: false }), px, sy + 0.08, (R() - 0.5) * 0.2, 10);
-        else K.rbox(g, 0.2, 0.16, 0.18, K.lam(0x8a7050, { map: T.cloth('#b09070', 41) }), px, sy + 0.09, 0);
+        else K.rbox(g, 0.2, 0.16, 0.18, m.box, px, sy + 0.09, 0);
       }
     });
     L.solid(g, 0.02);
@@ -523,9 +526,9 @@
   // ---------- misc ----------
   F.trashBag = function (parent, x, y, z, s) {
     const m = mats();
-    const b = K.sphere(parent, 0.26 * (s || 1), K.phong(0x141414, { shininess: 60, specular: 0x333333 }), x, y + 0.2 * (s || 1), z, 10, 8);
+    const b = K.sphere(parent, 0.26 * (s || 1), m.bag, x, y + 0.2 * (s || 1), z, 14, 10); // crumpled plastic
     b.scale.set(1, 0.85, 0.9);
-    const t = K.cyl(parent, 0.03, 0.06, 0.1, K.phong(0x141414, { shininess: 60 }), x, y + 0.42 * (s || 1), z, 6);
+    const t = K.cyl(parent, 0.03, 0.06, 0.1, m.bag, x, y + 0.42 * (s || 1), z, 8);
     t.rotation.z = 0.3;
     return b;
   };
@@ -547,14 +550,16 @@
     g.rotation.z = (seed % 3 - 1) * 0.05;
     return g;
   };
+  const rugMats = {};
   F.rug = function (parent, x, y, z, w, d, style, ry) {
-    const r = K.plane(parent, w, d, K.lam(0xffffff, { map: T.rug(style || 'red') }), x, y + 0.006, z);
+    const rt = T.rug(style || 'red');
+    const r = K.plane(parent, w, d, rugMats[style || 'red'] || (rugMats[style || 'red'] = K.lam(0xffffff, { map: rt, bumpMap: rt, bumpScale: 0.006 })), x, y + 0.006, z);
     r.rotation.set(-Math.PI / 2, 0, ry || 0);
     return r;
   };
   F.mannequin = function (L, parent, x, y, z, ry) {
     const g = grp(parent, x, y, z, ry);
-    const mat = K.lam(0xd0c0a8);
+    const mat = mats().linen; // fabric-covered dress form
     const torso = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.13, 0.02], [0.12, 0.2], [0.15, 0.36], [0.16, 0.48], [0.1, 0.58], [0.04, 0.62], [0, 0.64]].map(([r, h]) => new THREE.Vector2(r, h)), 16), mat);
     torso.scale.z = 0.7; torso.position.y = 0.95; g.add(torso);
     K.cyl(g, 0.015, 0.015, 0.95, mats().walnut, 0, 0.48, 0, 6);

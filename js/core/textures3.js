@@ -235,6 +235,38 @@
     return tex(c);
   });
 
+  // ---------- neutral detail textures (near white: the material colour tints them) ----------
+  T.hairN = () => memo('hairN', () => {
+    const N = makeNoise(111);
+    return tex(paint(128, 128, (u, v, o) => { const s = 170 + N.fbm(u, v, 2, 48, 3) * 85 + (N.n2(u * 4, v * 128, 4, 128) - 0.5) * 50; o[0] = o[1] = o[2] = s; }).c);
+  });
+  T.leatherN = () => memo('leatherN', () => {
+    const N = makeNoise(112);
+    return tex(paint(128, 128, (u, v, o) => { const c = N.fbm(u, v, 8, 8, 3); let s = 205 + c * 50; if (Math.abs(c - 0.5) < 0.018) s -= 70; o[0] = o[1] = o[2] = s; }).c);
+  });
+  T.tarnishN = () => memo('tarnishN', () => {
+    const N = makeNoise(113);
+    return tex(paint(128, 128, (u, v, o) => { const t = N.fbm(u, v, 3, 3, 4); const s = t > 0.55 ? 255 - (t - 0.55) * 380 : 255; o[0] = s; o[1] = s * (t > 0.62 ? 1.04 : 1); o[2] = s * (t > 0.62 ? 0.95 : 1); }).c);
+  });
+  T.crazingN = () => memo('crazingN', () => { // old porcelain: fine cracks in the glaze and grime
+    const N = makeNoise(114), R = N.R;
+    const { c, x } = paint(128, 128, (u, v, o) => { const g = N.fbm(u, v, 3, 3, 3); const s = 255 - Math.max(0, g - 0.55) * 160; o[0] = s; o[1] = s * 0.99; o[2] = s * 0.95; });
+    x.strokeStyle = 'rgba(70,60,40,0.35)'; x.lineWidth = 0.6;
+    for (let i = 0; i < 26; i++) { let px = R() * 128, py = R() * 128; x.beginPath(); x.moveTo(px, py); for (let k = 0; k < 6; k++) { px += (R() - 0.5) * 30; py += (R() - 0.5) * 30; x.lineTo(px, py); } x.stroke(); }
+    return tex(c);
+  });
+  T.wrinkle = () => memo('wrinkle', () => { // crumpled plastic (used as a bump map)
+    const N = makeNoise(115);
+    return tex(paint(128, 128, (u, v, o) => { const a = Math.abs(N.fbm(u, v, 4, 4, 4) - 0.5) * 2; const s = 255 * Math.pow(1 - a, 3); o[0] = o[1] = o[2] = s; }).c);
+  });
+  T.cardboard = () => memo('cardboard', () => {
+    const N = makeNoise(116), R = N.R;
+    const { c, x } = paint(128, 128, (u, v, o, i) => { const s = 0.88 + N.fbm(u, v, 3, 3, 3) * 0.2 + ((i % 6) < 1 ? -0.06 : 0); o[0] = 170 * s; o[1] = 130 * s; o[2] = 86 * s; });
+    x.fillStyle = 'rgba(200,180,140,0.55)'; x.fillRect(0, 54, 128, 18); // packing tape
+    x.fillStyle = 'rgba(30,26,20,0.6)'; x.font = '14px monospace'; x.fillText(['FRAGILE', 'TAPES', 'X-MAS'][Math.floor(R() * 3)], 10, 100);
+    return tex(c);
+  });
+
   // ---------- fake shadows ----------
   // soft dark patch (alpha only) for under furniture
   T.softShadow = () => memo('softShadow', () => {
@@ -265,9 +297,9 @@
   const M = {
     wood: (kind) => made('wood' + kind, () => lam(T.grain(kind), 0.004), 0.7),
     painted: (hex) => made('paint' + hex, () => lam(T.painted(), 0.003, { color: new THREE.Color(hex) }), 0.8),
-    steel: (tone) => made('steel' + (tone || ''), () => G.Kit.phong(0xffffff, { map: T.steel(tone), bumpMap: T.steel(tone), bumpScale: 0.0015, shininess: 50, specular: 0x4a4a4a }), 0.9),
+    steel: (tone) => made('steel' + (tone || ''), () => { const m = G.Kit.phong(0xffffff, { map: T.steel(tone), bumpMap: T.steel(tone), bumpScale: 0.0015, shininess: 50, specular: 0x4a4a4a }); m.userData.env = 0.18; return m; }, 0.9),
     rust: () => made('rust', () => lam(T.rust(), 0.006), 0.9),
-    enamel: (hex) => made('enamel' + hex, () => G.Kit.phong(new THREE.Color(hex).getHex(), { map: T.enamel2(), shininess: 35, specular: 0x333333 }), 0.9),
+    enamel: (hex) => made('enamel' + hex, () => { const m = G.Kit.phong(new THREE.Color(hex).getHex(), { map: T.enamel2(), shininess: 35, specular: 0x333333 }); m.userData.env = 0.1; return m; }, 0.9),
     fabric: (kind) => made('fabric' + kind, () => lam(T.fabric(kind), kind === 'velvet' ? 0.002 : 0.004), kind === 'leather' ? 0.5 : 0.35),
     knit: (hex) => made('knit' + hex, () => lam(T.knit(hex), 0.005), 0.25),
     ticking: () => made('ticking', () => lam(T.ticking(), 0.002), 0.9),
