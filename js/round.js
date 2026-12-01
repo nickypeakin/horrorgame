@@ -13,6 +13,12 @@ const Round = (() => {
     constructor(game, cfg, entrants) {
       this.game = game;
       this.cfg = cfg;
+      // online: 'host' runs the match for everyone, 'client' mirrors the host's game
+      this.net = cfg.net || null;
+      this.overlay = false;
+      this.netTiles = [];
+      this.netTime = 0;
+      this.netAt = 0;
       this.dt = DT;
       this.rng = U.rng(cfg.seed);
       const pal = cfg.pal || this.rng.pick(Gfx.PALETTES);
@@ -24,10 +30,15 @@ const Round = (() => {
         rng: U.rng(cfg.seed + 1), diff: cfg.diff, pal, final: cfg.final, players: entrants.length,
         forceSegments: cfg.forceSegments,
       });
+      this.arena.authority = this.net !== 'client';
       if (this.arena.kind === 'tiles') {
         this.arena.onCrack = (tile) => {
           const d = this.cam ? Math.hypot(tile.x - this.cam.focus.x, tile.z - this.cam.focus.z) : 99;
           if (d < 6) Sfx.play('crack', 0.6 / (1 + d * 0.3));
+        };
+        // share which tiles crack: the host tells everyone, a client tells the host about its own steps
+        this.arena.onTrigger = (tile, src) => {
+          if (this.net === 'host' || (this.net === 'client' && src === 'step')) this.netTiles.push(tile.gi);
         };
       }
       this.time = 0;
@@ -58,6 +69,7 @@ const Round = (() => {
         type: cfg.final ? 'FINAL' : TYPE_LABEL[this.arena.kind],
         goal: this.goalText(),
         tip: this.tipText(),
+        skip: this.net === 'client' ? 'The host starts the round' : 'Press Space to skip',
       });
       Sfx.music.start(cfg.final ? 'final' : this.arena.kind === 'race' ? 'race' : 'survival');
       Sfx.play('whoosh');
@@ -123,7 +135,10 @@ const Round = (() => {
           ctrl: { mx: 0, mz: 0, jump: false, dive: false },
           brain: null, finished: false, out: false, cp: 0, hideT: -1, _ray: {}, spawn: sp,
         };
-        if (!ch.isPlayer || this.game.autoplay) ch.brain = new Bots.Brain(ch, ch.isPlayer ? 0.8 : e.skill, U.rng(this.cfg.seed + i * 977));
+        // puppets are moved by the network: on a client everyone but you, on the host your friends
+        ch.puppet = this.net === 'client' ? !ch.isPlayer : (this.net === 'host' && !!e.pid && !ch.isPlayer);
+        if (!ch.puppet && (!ch.isPlayer || this.game.autoplay)) ch.brain = new Bots.Brain(ch, ch.isPlayer ? 0.8 : e.skill, U.rng(this.cfg.seed + i * 977));
+        if (this.net && e.human && !ch.isPlayer) this.addLabel(ch);
         if (ch.isPlayer) {
           const mk = new THREE.Mesh(markerGeo, Gfx.basic(0xffe14d));
           mk.position.y = 1.55;
@@ -133,12 +148,33 @@ const Round = (() => {
         return ch;
       });
       this.bodies = this.chars.map((c) => c.body);
+      this.puppetBodies = this.chars.filter((c) => c.puppet).map((c) => c.body);
+      this.byId = new Map(this.chars.map((c) => [c.id, c]));
+    }
+
+    // name tag over your friends
+    addLabel(ch) {
+      const tex = Gfx.textTex(ch.name, { w: 320, h: 80, size: 54, stroke: 12, color: '#fff7b0' });
+      const mat = Gfx.own(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+      const sp = new THREE.Sprite(mat);
+      sp.scale.set(3.2, 0.8, 1);
+      sp.position.y = 1.95;
+      ch.model.root.add(sp);
+      ch.label = sp;
     }
 
     // ---------- main per-frame entry ----------
     frame(dt) {
       if (this.paused) { Input.look(); return; }
       this.stateT += dt;
+      if (this.net === 'client') {
+        this.clientFrame(dt);
+        this.visuals(dt);
+        this.updateCamera(dt);
+        this.updateHud(dt);
+        Online.tick(this, dt);
+        return;
+      }
       const skip = this.state === 'intro' && (Input.jumpHit() || this.skipIntro);
       this.readPlayerInput(dt);
       if (this.state === 'intro') {
@@ -149,6 +185,7 @@ const Round = (() => {
           this.state = 'count'; this.stateT = 0; this.lastCount = 4;
           this.game.ui.roundIntroHide();
           this.snapCamera();
+          this.netEv('count');
         }
       } else if (this.state === 'count') {
         this.simulate(dt, false);
@@ -158,6 +195,7 @@ const Round = (() => {
           this.state = 'play'; this.stateT = 0;
           this.game.ui.countdown('GO!');
           Sfx.play('go');
+          this.netEv('play');
         }
       } else if (this.state === 'play') {
         const ff = (Input.down('KeyF') || this.game.ui.ffHeld) && this.canFastForward();
@@ -173,9 +211,25 @@ const Round = (() => {
       this.visuals(dt);
       this.updateCamera(dt);
       this.updateHud(dt);
+      if (this.net) Online.tick(this, dt);
+    }
+
+    // a client follows the host: the host says when the countdown starts, when to go and when it's over
+    clientFrame(dt) {
+      this.readPlayerInput(dt);
+      if (this.state === 'count') {
+        const n = 3 - Math.floor(this.stateT);
+        if (n !== this.lastCount && n > 0) { this.lastCount = n; this.game.ui.countdown(String(n)); Sfx.play('beep'); }
+      }
+      this.simulate(dt, this.state === 'play');
+    }
+
+    netEv(type, data) {
+      if (this.net === 'host') Online.hostEvent(type, data);
     }
 
     canFastForward() {
+      if (this.net) return false;
       if (!this.player) return true;
       return this.player.finished || this.player.out;
     }
@@ -184,7 +238,7 @@ const Round = (() => {
       const p = this.player;
       if (!p || p.brain) return;
       const c = p.ctrl;
-      const canMove = this.state === 'play' && !p.finished && !p.out;
+      const canMove = this.state === 'play' && !p.finished && !p.out && !this.overlay;
       if (!canMove) {
         c.mx = c.mz = 0;
         if (this.state === 'count') { Input.jumpHit(); Input.diveHit(); }
@@ -211,18 +265,147 @@ const Round = (() => {
     step(dt, rules) {
       const playing = rules || this.state === 'end';
       this.arena.live = playing;
-      if (playing) this.time += dt;
+      if (playing) {
+        this.time += dt;
+        if (this.net === 'client' && this.netAt) {
+          // keep our clock in step with the host's so the obstacles line up
+          const est = this.netTime + (performance.now() / 1000 - this.netAt);
+          const d = est - this.time;
+          if (Math.abs(d) > 0.6) this.time = est; else this.time += d * 0.02;
+        }
+      }
       this.arena.update(this.time, dt);
       for (const ch of this.chars) {
         if (ch.out || (ch.finished && ch.hideT < 0)) continue;
+        if (ch.puppet) { this.updatePuppet(ch, dt); continue; }
         if (ch.brain && playing) ch.brain.update(dt, this);
         if (!playing) { ch.ctrl.mx = ch.ctrl.mz = 0; ch.ctrl.jump = ch.ctrl.dive = false; }
         Phys.drive(ch.body, ch.ctrl, dt);
         Phys.stepBody(this.arena.world, ch.body, dt);
       }
-      Phys.collidePairs(this.bodies);
+      if (this.net === 'client') {
+        if (this.player) Phys.collideOne(this.player.body, this.puppetBodies);
+      } else Phys.collidePairs(this.bodies);
       if (rules) this.rules(dt);
       else this.safety();
+    }
+
+    // move a networked character smoothly toward where it was last reported
+    updatePuppet(ch, dt) {
+      const n = ch.net, b = ch.body;
+      if (!n) return;
+      const age = Math.min(0.2, performance.now() / 1000 - n.at);
+      const tx = n.x + n.vx * age, ty = n.y + n.vy * age, tz = n.z + n.vz * age;
+      const dx = tx - b.pos.x, dy = ty - b.pos.y, dz = tz - b.pos.z;
+      if (dx * dx + dy * dy + dz * dz > 16) b.pos.set(tx, ty, tz);
+      else {
+        const k = Math.min(1, dt * 18);
+        b.pos.x += dx * k; b.pos.y += dy * k; b.pos.z += dz * k;
+      }
+      const wasG = b.grounded, vy0 = b.vel.y;
+      b.vel.set(n.vx, n.vy, n.vz);
+      b.grounded = !!(n.fl & 1);
+      b.diving = !!(n.fl & 2);
+      b.stun = n.fl & 4 ? 0.2 : 0;
+      b.ghost = n.fl & 32 ? 0.2 : 0;
+      if (wasG && !b.grounded && b.vel.y > 4) b.ev.jump = true;
+      if (!wasG && b.grounded) b.ev.land = Math.max(b.ev.land, -vy0);
+      b.facing = U.angleDamp(b.facing, n.f, 20, dt);
+    }
+
+    // ---------- network messages ----------
+    snapshot() {
+      const c = [];
+      for (const ch of this.chars) {
+        const b = ch.body;
+        const fl = (b.grounded ? 1 : 0) | (b.diving ? 2 : 0) | (b.stun > 0 ? 4 : 0) | (ch.finished ? 8 : 0)
+          | (ch.out ? 16 : 0) | (b.ghost > 0 ? 32 : 0);
+        c.push(ch.id, Math.round(b.pos.x * 100), Math.round(b.pos.y * 100), Math.round(b.pos.z * 100),
+          Math.round(b.vel.x * 10), Math.round(b.vel.y * 10), Math.round(b.vel.z * 10), Math.round(U.wrapAngle(b.facing) * 100), fl);
+      }
+      const msg = { k: 's', t: Math.round(this.time * 1000) / 1000, c };
+      if (this.netTiles.length) { msg.tl = this.netTiles; this.netTiles = []; }
+      return msg;
+    }
+    localState() {
+      const p = this.player;
+      if (!p) return null;
+      const b = p.body;
+      const r2 = (v) => Math.round(v * 100) / 100;
+      const fl = (b.grounded ? 1 : 0) | (b.diving ? 2 : 0) | (b.stun > 0 ? 4 : 0) | (b.ghost > 0 ? 32 : 0);
+      const msg = { k: 'p', s: [r2(b.pos.x), r2(b.pos.y), r2(b.pos.z), r2(b.vel.x), r2(b.vel.y), r2(b.vel.z), r2(U.wrapAngle(b.facing)), fl] };
+      if (this.netTiles.length) { msg.tl = this.netTiles; this.netTiles = []; }
+      return msg;
+    }
+    // host: a friend told us where they are
+    netReport(id, m) {
+      const ch = this.byId.get(id);
+      if (!ch || !ch.puppet || !Array.isArray(m.s) || m.s.length < 8) return;
+      const s = m.s.map(Number);
+      if (s.some((v) => !Number.isFinite(v))) return;
+      ch.net = { x: s[0], y: s[1], z: s[2], vx: s[3], vy: s[4], vz: s[5], f: s[6], fl: s[7] | 0, at: performance.now() / 1000 };
+      if (Array.isArray(m.tl) && this.arena.kind === 'tiles') this.netTileList(m.tl);
+    }
+    netTileList(list) {
+      for (const gi of list.slice(0, 200)) {
+        const t = this.arena.tiles[gi | 0];
+        if (t) this.arena.trigger(t, 'net');
+      }
+    }
+    // client: something happened in the host's game
+    onNet(m) {
+      if (m.k === 's') {
+        const now = performance.now() / 1000;
+        if (typeof m.t === 'number') { this.netTime = m.t; this.netAt = now; }
+        const c = m.c;
+        if (Array.isArray(c)) {
+          for (let i = 0; i + 8 < c.length; i += 9) {
+            const ch = this.byId.get(c[i]);
+            if (!ch || !ch.puppet) continue;
+            ch.net = { x: c[i + 1] / 100, y: c[i + 2] / 100, z: c[i + 3] / 100, vx: c[i + 4] / 10, vy: c[i + 5] / 10, vz: c[i + 6] / 10, f: c[i + 7] / 100, fl: c[i + 8] | 0, at: now };
+          }
+        }
+        if (Array.isArray(m.tl) && this.arena.kind === 'tiles') this.netTileList(m.tl);
+        return;
+      }
+      if (m.k !== 'ev') return;
+      const ch = m.id != null ? this.byId.get(m.id) : null;
+      switch (m.e) {
+        case 'count':
+          if (this.state === 'intro') {
+            this.state = 'count'; this.stateT = 0; this.lastCount = 4;
+            this.game.ui.roundIntroHide();
+            this.snapCamera();
+          }
+          break;
+        case 'play':
+          if (this.state === 'intro' || this.state === 'count') {
+            if (this.state === 'intro') { this.game.ui.roundIntroHide(); this.snapCamera(); }
+            this.state = 'play'; this.stateT = 0; this.time = 0;
+            this.game.ui.countdown('GO!');
+            Sfx.play('go');
+          }
+          break;
+        case 'fin': if (ch && !ch.finished) this.finish(ch); break;
+        case 'out': if (ch && !ch.out) this.eliminate(ch); break;
+        case 'end':
+          this.endRound(m.reason, { reason: m.reason, order: Array.isArray(m.order) ? m.order : [], qualified: new Set(Array.isArray(m.qualified) ? m.qualified : []) });
+          break;
+        default: break;
+      }
+    }
+    // host: a friend disconnected, a bot takes over their Wobbler
+    dropHuman(id) {
+      const ch = this.byId.get(id);
+      if (!ch) return;
+      ch.e.human = false;
+      if (ch.label) { ch.model.root.remove(ch.label); ch.label = null; }
+      if (ch.puppet && this.net === 'host') {
+        ch.puppet = false;
+        ch.net = null;
+        ch.brain = new Bots.Brain(ch, 0.5, U.rng(id * 31 + 7));
+        this.puppetBodies = this.chars.filter((c) => c.puppet).map((c) => c.body);
+      }
     }
 
     // before the start, nobody may fall to their doom
@@ -234,6 +417,7 @@ const Round = (() => {
 
     rules() {
       const A = this.arena;
+      const auth = this.net !== 'client'; // only the host decides who finishes or is out
       if (A.kind === 'race') {
         const cps = A.checkpoints;
         for (const ch of this.chars) {
@@ -245,14 +429,17 @@ const Round = (() => {
             continue;
           }
           const b = ch.body;
-          while (ch.cp + 1 < cps.length && b.pos.z < cps[ch.cp + 1].z + 1.5 && b.grounded) ch.cp++;
-          if (b.pos.y < cps[ch.cp].y - A.killMargin) this.respawn(ch);
+          if (!ch.puppet) {
+            while (ch.cp + 1 < cps.length && b.pos.z < cps[ch.cp + 1].z + 1.5 && b.grounded) ch.cp++;
+            if (b.pos.y < cps[ch.cp].y - A.killMargin) this.respawn(ch);
+          }
+          if (!auth) continue;
           if (A.crownPos) {
             if (b.pos.distanceTo(A.crownPos) < 2.0) this.finish(ch);
           } else if (b.pos.z < A.finishZ && b.pos.y > A.finishY - 1.5) this.finish(ch);
           if (this.state !== 'play') return;
         }
-      } else {
+      } else if (auth) {
         for (const ch of this.chars) {
           if (ch.out) continue;
           if (ch.body.pos.y < A.killY) {
@@ -260,8 +447,10 @@ const Round = (() => {
             if (this.state !== 'play') return;
           }
         }
+      } else if (this.player && !this.player.out && this.player.body.pos.y < A.killY - 20) {
+        this.player.body.frozen = true; // waiting for the host to call it
       }
-      if (this.time >= this.limit) this.endRound('time');
+      if (auth && this.time >= this.limit) this.endRound('time');
     }
 
     respawn(ch) {
@@ -289,9 +478,12 @@ const Round = (() => {
         }
       } else Sfx.play('cheer', this.near(ch.body.pos) * 0.5);
       if (final && !this.cfg.practice) {
-        if (this.crown) this.crown.visible = false;
         if (this.arena.crown) this.arena.crown.visible = false;
         this.confetti.burst(ch.body.pos, 120, 14);
+      }
+      this.netEv('fin', { id: ch.id });
+      if (this.net === 'client') return;
+      if (final && !this.cfg.practice) {
         this.endRound('crown');
         return;
       }
@@ -307,24 +499,35 @@ const Round = (() => {
       ch.model.root.visible = false;
       ch.shadow.visible = false;
       this.outOrder.push(ch);
+      this.netEv('out', { id: ch.id });
       if (ch.isPlayer) {
         Sfx.play('splash');
-        this.endRound('player-out');
-        return;
-      }
-      Sfx.play('splash', this.near(ch.body.pos) * 0.5);
+        if (!this.net) { this.endRound('player-out'); return; }
+        // online the round goes on for everyone else; you watch
+        this.game.ui.banner('ELIMINATED', 'bad');
+        Sfx.play('eliminated');
+      } else Sfx.play('splash', this.near(ch.body.pos) * 0.5);
+      if (this.net === 'client') return;
       const alive = this.chars.filter((c) => !c.out).length;
       if (!this.cfg.practice && alive <= this.cfg.quota) this.endRound('quota');
+      else if (this.net === 'host' && !this.chars.some((c) => !c.out && c.e.human)) this.endRound('humans-out');
     }
 
-    endRound(reason) {
+    endRound(reason, given) {
       if (this.state === 'end') return;
+      if (this.state === 'intro') this.game.ui.roundIntroHide();
       this.state = 'end';
       this.stateT = 0;
       this.endReason = reason;
-      this.result = this.computeResult(reason);
+      this.result = given || this.computeResult(reason);
+      if (!given) this.netEv('end', { reason, order: this.result.order, qualified: Array.from(this.result.qualified) });
       const p = this.player;
+      if (this.cfg.final && !this.cfg.practice) {
+        const w = this.byId.get(this.result.order[0]);
+        if (w && (!p || w !== p)) this.game.ui.toast('👑 ' + w.name + ' wins the crown!');
+      }
       if (!p) return;
+      if (this.net && p.out && !this.cfg.final) return; // already told them
       const q = this.result.qualified.has(p.id);
       if (this.cfg.practice) {
         if (reason === 'player-out' || reason === 'time') this.game.ui.banner(this.arena.kind === 'race' ? 'TIME UP' : 'OUT!', 'bad');
@@ -523,7 +726,7 @@ const Round = (() => {
       // free GPU memory for everything that was made just for this round
       this.scene.traverse((o) => {
         if (o.isInstancedMesh) o.dispose();
-        if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
+        if (o.geometry && !o.geometry.userData.shared && !o.isSprite) o.geometry.dispose();
         const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
         for (const m of mats) {
           if (m.userData.own) {

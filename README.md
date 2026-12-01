@@ -12,7 +12,7 @@ Open `index.html` in a browser. If your browser blocks local files, serve the fo
 python3 -m http.server 8000
 ```
 
-Then go to `http://localhost:8000`. It also works on GitHub Pages: turn Pages on for the branch and open the page.
+Then go to `http://localhost:8000`. It also works on GitHub Pages: turn Pages on for the branch and open the page. To play online with friends, everyone needs to open the same copy of the game, so a GitHub Pages link is the easiest way to share it.
 
 ## A match
 
@@ -26,7 +26,26 @@ Then go to `http://localhost:8000`. It also works on GitHub Pages: turn Pages on
 - **Tumble Tiles:** five floors of hexagon tiles. A tile drops shortly after you step on it, so keep moving and hop. Fall through the bottom floor and you are out.
 - **Spin Cycle:** a round stage with a spinning sweeper. Jump the low red bar, stay on the ground when the high yellow bar comes round. It speeds up over time.
 
-Lobbies are filled with bots. There are no real online players, because a static web page has no server to connect people.
+Ranked and Quick Play lobbies are filled with bots. To play against real people, use **Play with Friends** (below).
+
+## Play with Friends (online)
+
+1. One person clicks **Play with Friends → Host a party** and gets a 5-letter code, like `CNAY6`.
+2. They send the code (or the **invite link**, which joins automatically) to their friends.
+3. Friends click **Play with Friends**, type the code and press **Join**. Up to 8 people per party.
+4. The host picks the bots (**None, Easy, Normal or Hard**) and presses **Start match**.
+
+- With bots on, the match is the usual 20 Wobblers and 3 rounds, with bots filling the empty spots. With no bots, the rounds shrink to fit (2–3 players go straight to a final, 4–7 get a race and a final).
+- If you're knocked out, you keep watching your friends until the match ends. At the end everyone sees the party standings.
+- Party matches count toward crowns and unlocks, but not toward your rank.
+- If someone's connection drops, a bot takes over their Wobbler. If the host leaves, the party ends.
+- The menu (Esc) doesn't pause an online game.
+
+**How it works:** the browsers connect directly to each other (WebRTC) using [PeerJS](https://peerjs.com). A free public PeerJS server introduces the players to each other, and PeerJS's relay servers help when a direct connection isn't possible. The host's game runs the match, the rules and the bots. Each player's own Wobbler moves on their own computer, so the controls feel instant, and its position is sent to the host, which shares everyone's positions back out 20 times a second.
+
+**If it won't connect:** some school and office networks block this kind of connection. Try a different network (for example a phone hotspot). Keep the host's game tab open and in front; browsers slow down background tabs.
+
+**Running your own matchmaking server (optional):** install the [PeerJS server](https://github.com/peers/peerjs-server) and add `?peerhost=your.server&peerport=443&peerpath=/` to the game's address (add `&peersecure=0` for plain http). Everyone in the party needs to use the same address.
 
 ## Ranked
 
@@ -52,6 +71,7 @@ Lobbies are filled with bots. There are no real online players, because a static
 
 ## Other modes
 
+- **Play with Friends:** online parties, see above.
 - **Quick Play:** the same 3-round match with relaxed bots and nothing on the line.
 - **Practice:** pick Race, Tumble Tiles or Spin Cycle and play one round with 7 easy bots.
 - **Style:** pick your name, colour, hat and eyes.
@@ -80,7 +100,8 @@ Music and sound volume, camera speed, invert camera, graphics quality (Low turns
 | `index.html`, `css/style.css` | Page, menus and HUD |
 | `js/main.js` | Start-up, main loop, moving between menus, matches and rounds |
 | `js/match.js` | A match: the lobby, the 3 rounds, places |
-| `js/round.js` | One round: rules, camera, qualifying and knock-outs |
+| `js/round.js` | One round: rules, camera, qualifying and knock-outs; online it also mirrors the host's game |
+| `js/online.js` | Online parties: hosting, joining, party codes, heartbeats, sending game state between players |
 | `js/ranked.js` | Ranks, RP, skill rating, placements, stats and history |
 | `js/arenas.js`, `js/segments.js`, `js/kit.js` | The race course builder and its 9 obstacle sections, Tumble Tiles, Spin Cycle |
 | `js/physics.js` | A small physics engine for round characters and moving obstacles |
@@ -90,5 +111,6 @@ Music and sound volume, camera speed, invert camera, graphics quality (Low turns
 | `js/ui.js` | Menus, rank emblems, lobby, results and RP animations |
 | `js/audio.js`, `js/input.js` | Generated sound effects and music; keyboard, mouse and touch |
 | `js/lib/three.min.js` | [three.js](https://threejs.org) r149 (MIT licence) |
+| `js/lib/peerjs.min.js` | [PeerJS](https://peerjs.com) 1.5.5 (MIT licence) |
 
 For testing, `index.html?autoplay` lets a bot drive your Wobbler, and `WR.sim(10)` in the browser console runs 10 seconds of the current round instantly.

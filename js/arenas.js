@@ -159,8 +159,9 @@ const Arenas = (() => {
           const tile = { layer: li, idx, x, z, y: ly - 0.3, state: 0, t: 0, vy: 0, dirty: true, spin: r.range(-2, 2) };
           m4.makeTranslation(x, ly - 0.3, z);
           tile.col = new Phys.Collider({ shape: 'cyl', r: R * 0.93, hh: 0.3, matrix: m4 });
-          tile.col.onStep = () => this.trigger(tile);
+          tile.col.onStep = () => this.trigger(tile, 'step');
           tile.col.data = tile;
+          tile.gi = this.tiles.length;
           this.world.add(tile.col);
           im.setMatrixAt(idx, m4);
           col.copy(layer.color);
@@ -196,12 +197,13 @@ const Arenas = (() => {
       this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._s = new V(); this._p = new V(); this._c = new THREE.Color();
       scenery(this, scene, o.pal, r, new V(), 170);
     }
-    trigger(tile) {
+    trigger(tile, src) {
       if (tile.state !== 0 || !this.live) return;
       tile.state = 1;
       tile.t = 0;
       tile.dirty = true;
       if (this.onCrack) this.onCrack(tile);
+      if (this.onTrigger) this.onTrigger(tile, src);
     }
     layerAt(y) {
       for (let i = 0; i < this.layerY.length; i++) if (y > this.layerY[i] - 3) return i;
@@ -210,13 +212,13 @@ const Arenas = (() => {
     update(t, dt) {
       this.time = t;
       // floor slowly collapses by itself later in the round
-      if (t > this.collapseStart) {
+      if (t > this.collapseStart && this.authority !== false) {
         this.collapseT -= dt;
         if (this.collapseT <= 0) {
           this.collapseT = Math.max(0.12, 0.6 - (t - this.collapseStart) * 0.01);
           for (const layer of this.layers) {
             const solid = layer.tiles.filter((x) => x.state === 0);
-            if (solid.length) { this.trigger(this.opts.rng.pick(solid)); break; }
+            if (solid.length) { this.trigger(this.opts.rng.pick(solid), 'collapse'); break; }
           }
         }
       }
@@ -338,7 +340,9 @@ const Arenas = (() => {
     speed(t) { return this.baseSpeed + t * (this.opts.final ? 0.024 : 0.02); }
     update(t, dt) {
       this.time = t;
-      this.angle += this.speed(t) * dt * this.dir;
+      // worked out from the clock alone, so every player's spinner is in the same place
+      const k = this.opts.final ? 0.024 : 0.02;
+      this.angle = this.dir * (this.baseSpeed * t + 0.5 * k * t * t);
       this.pivot.rotation.y = this.angle;
       this.world.syncKinematic(dt);
     }

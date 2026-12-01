@@ -2,7 +2,7 @@
 // Everything on top of the 3D view: menus, rank emblems, lobby, HUD and results.
 const UI = (() => {
   const $ = (id) => document.getElementById(id);
-  const SCREENS = ['menu', 'practice', 'custom', 'ranks', 'settings', 'help', 'lobby', 'between', 'results', 'pause', 'confirm'];
+  const SCREENS = ['menu', 'practice', 'custom', 'ranks', 'settings', 'help', 'party', 'lobby', 'between', 'results', 'pause', 'confirm'];
   let game = null;
   let backTarget = 'menu';
   let uid = 0;
@@ -133,10 +133,7 @@ const UI = (() => {
     $('pause-settings').addEventListener('click', () => { Sfx.play('click'); backTarget = 'pause'; openSettings(); });
     $('pause-quit').addEventListener('click', () => {
       Sfx.play('click');
-      const ranked = game.match && game.match.mode === 'ranked';
-      confirmBox('Leave the match?', ranked
-        ? 'Leaving counts as being knocked out right now, so it will use your current place for RP.'
-        : 'You will leave this match.', () => game.quitMatch(), () => show('pause'));
+      confirmBox('Leave the match?', leaveText(), () => game.quitMatch(), () => show('pause'));
     });
     refreshMenu();
     show('menu');
@@ -146,6 +143,7 @@ const UI = (() => {
     switch (a) {
       case 'ranked': game.startMatch('ranked'); break;
       case 'casual': game.startMatch('casual'); break;
+      case 'party': openParty(); break;
       case 'practice': backTarget = 'menu'; show('practice'); break;
       case 'custom': backTarget = 'menu'; openCustom(); break;
       case 'ranks': backTarget = 'menu'; openRanks(); break;
@@ -153,12 +151,19 @@ const UI = (() => {
       case 'help': backTarget = 'menu'; show('help'); break;
       case 'back': if (backTarget === 'pause') show('pause'); else { refreshMenu(); show('menu'); } break;
       case 'quit-match':
-        confirmBox('Leave the match?', game.match && game.match.mode === 'ranked'
-          ? 'You qualified! Leaving now still counts as being knocked out at your current place.'
-          : 'You will leave this match.', () => game.quitMatch(), () => show('between'));
+        confirmBox('Leave the match?', leaveText(), () => game.quitMatch(), () => show('between'));
         break;
       default: break;
     }
+  }
+
+  function leaveText() {
+    const m = game.match;
+    if (!m) return 'You will leave this match.';
+    if (m.isClient) return 'You will leave the party. A bot takes over your Wobbler.';
+    if (m.mode === 'party') return 'You are the host: leaving ends the match for everyone. Your party stays together.';
+    if (m.mode === 'ranked') return 'Leaving counts as being knocked out right now, so it will use your current place for RP.';
+    return 'You will leave this match.';
   }
 
   function confirmBox(title, text, yes, no) {
@@ -180,6 +185,8 @@ const UI = (() => {
     $('menu-stats').innerHTML = `<div class="stat-chip">👑 ${S.all.crowns}</div><div class="stat-chip">🎮 ${S.all.matches} played</div>`
       + (S.placementsLeft === 0 ? `<div class="stat-chip">Peak: ${Ranked.divName(S.peakDiv)}</div>` : '');
     $('menu-name').textContent = game.profile.name;
+    const O = Online.state;
+    $('menu-party-sub').textContent = O.role ? `In party ${O.code} · ${O.members.length} player${O.members.length === 1 ? '' : 's'}` : 'Host or join an online party';
   }
 
   // ---------------- customise ----------------
@@ -261,7 +268,7 @@ const UI = (() => {
       } else delta = '<span class="hdelta"></span>';
       const row = U.el('div', 'hrow', `<span class="hplace">${m.won ? '👑' : U.ordinal(m.place)}</span>
         <span class="hrounds">${U.esc((m.rounds || []).join(' → '))}</span>
-        <span class="hmode">${m.mode === 'ranked' ? 'Ranked' : 'Quick Play'}</span>${delta}`);
+        <span class="hmode">${m.mode === 'ranked' ? 'Ranked' : m.mode === 'party' ? 'Party' : 'Quick Play'}</span>${delta}`);
       h.appendChild(row);
     }
   }
@@ -285,17 +292,21 @@ const UI = (() => {
     show('lobby');
     const S = Ranked.state;
     const mode = match.mode;
-    const title = mode === 'ranked' ? 'Ranked match' : mode === 'casual' ? 'Quick Play' : 'Practice';
+    const title = mode === 'ranked' ? 'Ranked match' : mode === 'casual' ? 'Quick Play' : mode === 'party' ? 'Party match' : 'Practice';
     $('lobby-title').textContent = title;
     const r = rankLabel();
-    $('lobby-emblem').innerHTML = mode === 'ranked' ? emblem(r.div) : '<div style="font-size:48px;text-align:center">' + (mode === 'casual' ? '🎉' : '🎯') + '</div>';
+    $('lobby-emblem').innerHTML = mode === 'ranked' ? emblem(r.div) : '<div style="font-size:48px;text-align:center">' + (mode === 'casual' ? '🎉' : mode === 'party' ? '👫' : '🎯') + '</div>';
     let sub = '';
     if (mode === 'ranked') {
       const lo = Math.min(...match.entrants.slice(1).map((e) => e.rating)), hi = Math.max(...match.entrants.slice(1).map((e) => e.rating));
       sub = (S.placementsLeft > 0 ? `Placement match ${Ranked.PLACEMENTS - S.placementsLeft + 1} of ${Ranked.PLACEMENTS}` : r.name + ' · ' + r.rp)
         + ` · Bot lobby matched to your skill (${Math.round(lo)}–${Math.round(hi)})`;
     } else if (mode === 'casual') sub = 'Relaxed bot lobby · no rank on the line';
-    else sub = 'Easy bots · nothing counts';
+    else if (mode === 'party') {
+      const nh = match.entrants.filter((e) => e.human).length;
+      const nb = match.entrants.length - nh;
+      sub = `${nh} ${nh === 1 ? 'person' : 'people'}` + (nb ? ` + ${nb} bots` : '') + ' · no rank on the line';
+    } else sub = 'Easy bots · nothing counts';
     $('lobby-sub').textContent = sub;
     const grid = $('lobby-grid');
     grid.innerHTML = '';
@@ -306,7 +317,8 @@ const UI = (() => {
       later(() => {
         const col = '#' + e.look.color.toString(16).padStart(6, '0');
         const em = mode === 'ranked' && !e.isPlayer ? emblem(Ranked.mmrToDiv(e.rating)) : '';
-        grid.appendChild(U.el('div', 'lp' + (e.isPlayer ? ' me' : ''), `<span class="dot" style="background:${col}"></span><span class="nm">${U.esc(e.name)}</span>${em}`));
+        const tag = e.human && !e.isPlayer ? '<span class="friend-tag">friend</span>' : '';
+        grid.appendChild(U.el('div', 'lp' + (e.isPlayer ? ' me' : '') + (e.human ? ' human' : ''), `<span class="dot" style="background:${col}"></span><span class="nm">${U.esc(e.name)}</span>${em}${tag}`));
         Sfx.play('tick');
       }, 120 + i * 70);
     });
@@ -315,8 +327,8 @@ const UI = (() => {
       $('lobby-status').textContent = `${list.length} players ready!`;
       $('lobby-rounds').innerHTML = match.rounds.map((rd) => `<span class="rtag${rd.final ? ' final' : ''}">${rd.final ? '👑 ' : ''}${U.esc(rd.name)}</span>`).join('');
     }, tEnd);
-    later(() => { $('lobby-status').textContent = 'Starting…'; }, tEnd + 900);
-    later(() => { hideAll(); onReady(); }, tEnd + 1500);
+    later(() => { $('lobby-status').textContent = onReady ? 'Starting…' : 'Waiting for the host…'; }, tEnd + 900);
+    if (onReady) later(() => { hideAll(); onReady(); }, tEnd + 1500);
   }
 
   // ---------------- in round ----------------
@@ -340,6 +352,7 @@ const UI = (() => {
     $('ri-type').textContent = o.type;
     $('ri-goal').textContent = o.goal;
     $('ri-tip').textContent = o.tip;
+    document.querySelector('#round-intro .ri-skip').textContent = o.skip || 'Press Space to skip';
     const el = $('round-intro');
     el.classList.remove('hidden');
     el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
@@ -378,7 +391,9 @@ const UI = (() => {
   function pauseScreen(on) {
     if (on) {
       const ranked = game.match && game.match.mode === 'ranked';
-      $('pause-note').textContent = ranked ? 'The match is paused. Leaving counts as being knocked out.' : 'The match is paused.';
+      const online = game.round && game.round.net;
+      $('pause-note').textContent = online ? 'Online games keep going while this menu is open!' : ranked ? 'The match is paused. Leaving counts as being knocked out.' : 'The match is paused.';
+      $('screen-pause').querySelector('h2').textContent = online ? 'Menu' : 'Paused';
       show('pause');
     } else hideAll();
   }
@@ -390,15 +405,27 @@ const UI = (() => {
     const done = match.rounds[match.roundIdx - 1];
     $('between-title').textContent = (done.index === 0 ? 'Round 1' : 'Round ' + (done.index + 1)) + ' complete · ' + done.name;
     const msg = $('between-msg');
-    msg.textContent = '🎉 You qualified! ' + match.alive.length + ' Wobblers go through.';
-    msg.className = 'between-msg good';
+    const me = match.entrants.find((e) => e.isPlayer);
+    const youQ = me && result.qualified.has(me.id);
+    const wasIn = me && result.order.indexOf(me.id) >= 0;
+    if (youQ || !match.mode || match.mode !== 'party') {
+      msg.textContent = '🎉 You qualified! ' + match.alive.length + ' Wobblers go through.';
+      msg.className = 'between-msg good';
+    } else {
+      const pl = me && match.places && match.places.get(me.id);
+      const friends = match.alive.filter((e) => e.human).map((e) => e.name);
+      msg.textContent = (wasIn && pl ? `You're out in ${U.ordinal(pl)} place. ` : 'You are watching. ')
+        + (friends.length ? 'Still in: ' + friends.join(', ') + '!' : '');
+      msg.className = 'between-msg';
+    }
     const grid = $('qual-grid');
     grid.innerHTML = '';
     const byId = new Map(match.entrants.map((e) => [e.id, e]));
     result.order.filter((id) => result.qualified.has(id)).forEach((id, i) => {
       const e = byId.get(id);
       const col = '#' + e.look.color.toString(16).padStart(6, '0');
-      grid.appendChild(U.el('div', 'lp' + (e.isPlayer ? ' me' : ''), `<b>${i + 1}</b><span class="dot" style="background:${col}"></span><span class="nm">${U.esc(e.name)}</span>`));
+      const tag = e.human && !e.isPlayer ? '<span class="friend-tag">friend</span>' : '';
+      grid.appendChild(U.el('div', 'lp' + (e.isPlayer ? ' me' : '') + (e.human ? ' human' : ''), `<b>${i + 1}</b><span class="dot" style="background:${col}"></span><span class="nm">${U.esc(e.name)}</span>${tag}`));
     });
     const nx = match.current;
     const kind = nx.type === 'race' ? 'Race' : 'Survival';
@@ -406,6 +433,14 @@ const UI = (() => {
       ? `Next up, the <b>FINAL: ${U.esc(nx.name)}</b> · ${nx.type === 'race' ? 'first to grab the crown wins' : 'last one standing wins'}`
       : `Next up: <b>${U.esc(nx.name)}</b> · ${kind} · ${nx.quota} go through`;
     const go = $('between-go');
+    if (!onNext) {
+      // a client waits for the host to start the next round
+      go.disabled = true;
+      go.textContent = 'Waiting for the host…';
+      go.onclick = null;
+      return;
+    }
+    go.disabled = false;
     let n = 8;
     go.textContent = `Next round (${n})`;
     const tick = () => {
@@ -443,6 +478,8 @@ const UI = (() => {
     box.className = 'res-rank';
     const un = $('res-unlocks');
     un.innerHTML = '';
+    $('res-again').textContent = 'Play again';
+    $('res-menu').textContent = 'Main menu';
     $('res-again').onclick = () => { Sfx.play('click'); onAgain(); };
     $('res-menu').onclick = () => { Sfx.play('click'); onMenu(); };
     if (sum.mode !== 'ranked') {
@@ -565,6 +602,96 @@ const UI = (() => {
     }, delay);
   }
 
+  // ---------------- party results ----------------
+  function partyResults(sum) {
+    clearTimers();
+    show('results');
+    const pl = $('res-place');
+    pl.textContent = sum.place ? (sum.won ? '👑 1st' : U.ordinal(sum.place)) : '–';
+    pl.className = 'res-place' + (sum.won ? ' crown' : '');
+    $('res-label').textContent = sum.won ? 'You won the crown!' : sum.place ? `out of ${sum.players}` : 'Match over';
+    const box = $('res-rank');
+    box.className = 'res-rank casual';
+    const rows = (sum.standings || []).map((x) => `<div class="ps-row${x.you ? ' you' : ''}"><b>${x.place ? (x.place === 1 ? '👑' : U.ordinal(x.place)) : '–'}</b>`
+      + `<span>${U.esc(x.name)}${x.you ? ' (you)' : ''}${x.left ? ' <i>left</i>' : ''}</span></div>`).join('');
+    const winnerIsBot = sum.winner && !(sum.standings || []).some((x) => x.place === 1);
+    box.innerHTML = `<b>Party results</b><div class="party-standings">${rows}</div>`
+      + (winnerIsBot ? `<div class="muted">👑 The crown went to the bot ${U.esc(sum.winner)}</div>` : '')
+      + '<div class="muted small">Party matches count toward crowns and unlocks, not your rank.</div>';
+    $('res-unlocks').innerHTML = '';
+    showUnlocks(sum.unlocks, 300);
+    $('res-again').textContent = 'Back to party';
+    $('res-menu').textContent = 'Main menu';
+    $('res-again').onclick = () => { Sfx.play('click'); openParty(); };
+    $('res-menu').onclick = () => { Sfx.play('click'); refreshMenu(); show('menu'); };
+    if (sum.won) Sfx.play('crown');
+  }
+
+  // ---------------- party screen ----------------
+  let partyBound = false;
+  function bindParty() {
+    if (partyBound) return;
+    partyBound = true;
+    $('party-host').onclick = () => { Sfx.init(); Sfx.play('click'); Online.host(); };
+    const join = () => { Sfx.init(); Sfx.play('click'); Online.join($('party-code-in').value); };
+    $('party-join').onclick = join;
+    $('party-code-in').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
+    $('party-code-in').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); });
+    $('party-leave').onclick = () => { Sfx.play('click'); Online.leave(); partyUpdate(); refreshMenu(); };
+    $('party-start-btn').onclick = () => { Sfx.play('click'); game.startMatch('party'); };
+    $('party-copy').onclick = () => {
+      const link = Online.inviteLink();
+      const done = () => toast('Invite link copied!');
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, () => toast(link));
+      else toast(link);
+    };
+  }
+  function openParty(code) {
+    bindParty();
+    backTarget = 'menu';
+    if (code) $('party-code-in').value = String(code).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+    show('party');
+    partyUpdate();
+  }
+  function partyUpdate() {
+    if (!game) return;
+    bindParty();
+    const O = Online.state;
+    const on = !!O.role;
+    $('party-start').classList.toggle('hidden', on || O.busy);
+    $('party-room').classList.toggle('hidden', !on);
+    const st = $('party-msg');
+    st.textContent = O.error || O.status || '';
+    st.className = 'party-msg' + (O.error ? ' err' : '') + (O.busy ? ' busy' : '');
+    if (!Online.available()) { st.textContent = 'Online play could not load in this browser.'; st.className = 'party-msg err'; }
+    refreshMenu();
+    if (!on) return;
+    $('party-code-show').textContent = O.code;
+    $('party-count').textContent = `(${O.members.length}/${Online.MAX_PLAYERS})`;
+    const mem = $('party-members');
+    mem.innerHTML = '';
+    for (const m of O.members) {
+      const col = '#' + (m.look && Number.isFinite(m.look.color) ? m.look.color : 0xff6fb5).toString(16).padStart(6, '0');
+      const you = m.pid === O.myPid;
+      mem.appendChild(U.el('div', 'lp' + (you ? ' me' : ''), `<span class="dot" style="background:${col}"></span><span class="nm">${U.esc(m.name)}${you ? ' (you)' : ''}</span>${m.host ? '<span class="friend-tag">host</span>' : ''}`));
+    }
+    const isHost = O.role === 'host';
+    const bots = $('party-bots');
+    bots.innerHTML = '';
+    for (const [id, label] of [['none', 'No bots'], ['easy', 'Easy bots'], ['normal', 'Normal bots'], ['hard', 'Hard bots']]) {
+      const b = U.el('button', 'chip' + (O.bots === id ? ' sel' : ''), label);
+      b.disabled = !isHost;
+      if (isHost) b.onclick = () => { Sfx.play('click'); Online.setBots(id); };
+      bots.appendChild(b);
+    }
+    const start = $('party-start-btn');
+    start.classList.toggle('hidden', !isHost);
+    start.disabled = O.inMatch || (O.bots === 'none' && O.members.length < 2);
+    $('party-wait').textContent = isHost
+      ? (O.members.length < 2 ? 'Share the code. You can also start now and play with bots.' : 'Everyone ready? Start the match!')
+      : (O.inMatch ? 'A match is going on. You will play in the next one.' : 'Waiting for the host to start the match…');
+  }
+
   function setFps(text) {
     const el = $('fps');
     el.classList.toggle('hidden', !game.settings.showFps);
@@ -573,6 +700,6 @@ const UI = (() => {
 
   return Object.assign(api, {
     init, show, hideAll, refreshMenu, emblem, lobby, roundUI, roundIntro, roundIntroHide, countdown, banner, toast, hud,
-    consumeNextSpectate, pauseScreen, between, results, setFps, clearTimers,
+    consumeNextSpectate, pauseScreen, between, results, setFps, clearTimers, openParty, partyUpdate, partyResults,
   });
 })();

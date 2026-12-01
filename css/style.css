@@ -140,6 +140,39 @@ h3 { margin: 16px 0 8px; font-size: 18px; font-weight: 600; color: var(--ink-sof
 .pick span { color: var(--ink-soft); font-size: 14px; }
 .pick:hover { background: #ebe4ff; }
 
+/* ---------- play with friends ---------- */
+.big-btn.friends { background: linear-gradient(135deg, #5fd4ff, #3d8bff); color: #fff; }
+.big-btn.friends .bb-sub { color: #fff; opacity: 0.95; }
+.party-cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin: 6px 0 12px; }
+.pcard { background: var(--paper-2); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; min-width: 0; }
+.pcard h3 { margin: 0 0 4px; color: var(--ink); font-size: 20px; }
+.pcard p { margin: 0 0 10px; }
+.pcard .btn { margin-top: auto; }
+.join-row { display: flex; gap: 8px; margin-top: auto; }
+.join-row input {
+  flex: 1; min-width: 0; width: 100%; font-family: inherit; font-size: 24px; font-weight: 700; letter-spacing: 4px; text-transform: uppercase;
+  padding: 8px 12px; border-radius: 14px; border: 3px solid #e2dbf7; color: var(--ink); outline: none; text-align: center; user-select: text;
+}
+.join-row input:focus { border-color: var(--purple); }
+.join-row .btn { margin: 0; }
+.party-code-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--paper-2); border-radius: 18px; padding: 12px 16px; }
+.party-code { font-size: 44px; font-weight: 700; letter-spacing: 8px; color: var(--purple); line-height: 1.1; user-select: text; }
+.party-members { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.friend-tag { font-size: 11px; font-weight: 700; background: var(--pink); color: #fff; padding: 1px 7px; border-radius: 99px; flex: none; }
+.lp.human:not(.me) { background: #e3f3ff; }
+.chip:disabled { cursor: default; }
+.chip:disabled:not(.sel) { opacity: 0.6; }
+.party-msg { margin-top: 10px; font-weight: 600; min-height: 1px; }
+.party-msg:empty { display: none; }
+.party-msg.err { color: var(--red-d); background: #ffe8ec; padding: 10px 14px; border-radius: 12px; }
+.party-msg.busy::before { content: ''; display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px; border-radius: 50%; border: 3px solid #e2dbf7; border-top-color: var(--pink); animation: spin 0.8s linear infinite; }
+.party-standings { display: flex; flex-direction: column; gap: 6px; margin: 10px auto; max-width: 420px; text-align: left; }
+.ps-row { display: grid; grid-template-columns: 56px 1fr; gap: 8px; align-items: center; background: #fff; border-radius: 12px; padding: 7px 12px; font-size: 17px; }
+.ps-row b { font-size: 20px; }
+.ps-row.you { background: #fff0b8; font-weight: 700; }
+.ps-row i { font-size: 12px; color: var(--ink-soft); }
+.btn:disabled { filter: grayscale(0.6); opacity: 0.7; cursor: default; }
+
 /* ---------- customize ---------- */
 .side-screen.on { justify-content: flex-start; padding: 16px; }
 .panel.side { width: 400px; margin-left: max(0px, 3vw); align-self: center; }
@@ -366,6 +399,9 @@ body.touch .hud-bl #hud-pos { font-size: 40px; }
   .bb-emblem { width: 56px; height: 56px; }
   .bb-icon { font-size: 26px; width: 40px; }
   .big-btn.practice { display: none; }
+  .party-cards { grid-template-columns: minmax(0, 1fr); }
+  .party-code { font-size: 34px; letter-spacing: 5px; }
+  .party-code-row { flex-direction: column; align-items: flex-start; }
   .ranks-grid, .help-grid { grid-template-columns: 1fr; }
   .ladder { grid-template-columns: repeat(3, 1fr); }
   .lobby-grid, .qual-grid { grid-template-columns: repeat(2, 1fr); }
@@ -380,8 +416,21 @@ body.touch .hud-bl #hud-pos { font-size: 40px; }
   .hrow { grid-template-columns: 46px 1fr auto; }
   .hrow .hrounds { display: none; }
 }
+/* shorter screens such as 1366x657 Chromebooks: squeeze the main menu */
+@media (max-height: 760px) and (min-width: 761px) {
+  .menu-col { gap: 8px; }
+  .logo { font-size: 58px; }
+  .season-tag { margin-bottom: 0; }
+  .big-btn { padding: 9px 16px; }
+  .big-btn.ranked { padding: 11px 16px; }
+  .bb-title { font-size: 22px; }
+  .bb-emblem { width: 58px; height: 58px; }
+  .bb-icon { font-size: 28px; width: 46px; }
+  .nav-btn { padding: 8px 10px; font-size: 15px; }
+}
 @media (max-height: 560px) {
   .menu-col { gap: 6px; }
   .logo { font-size: 44px; }
-  .big-btn { padding: 8px 14px; }
+  .big-btn { padding: 7px 14px; }
+  .bb-sub { display: none; }
 }

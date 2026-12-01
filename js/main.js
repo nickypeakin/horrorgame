@@ -5,6 +5,7 @@ const Game = {
     this.canvas = document.getElementById('game');
     const params = new URLSearchParams(location.search);
     this.autoplay = params.has('autoplay');
+    this.noRender = params.has('norender'); // testing only
     this.settings = Object.assign({ quality: 1, music: 0.5, sfx: 0.8, sensitivity: 1, invertY: false, showFps: false }, U.store.get('settings', {}));
     if (U.store.get('settings', null) === null && (('ontouchstart' in window) || (navigator.hardwareConcurrency || 4) <= 2)) this.settings.quality = 0;
     Ranked.load();
@@ -22,14 +23,16 @@ const Game = {
     Sfx.setVolume(this.settings.sfx, this.settings.music);
     this.menu = new MenuScene.MenuScene(this);
     this.ui = UI;
+    this.online = Online;
+    Online.init(this);
     UI.init(this);
     Input.attach(this.canvas);
     Input.onLockChange = (locked) => {
-      if (!locked && this.round && !this.round.paused && this.round.state !== 'end' && !this.expectUnlock) this.pause(true);
+      if (!locked && this.round && !this.isPaused() && this.round.state !== 'end' && !this.expectUnlock) this.pause(true);
       this.expectUnlock = false;
     };
     this.canvas.addEventListener('click', () => {
-      if (this.round && !this.round.paused) Input.lock();
+      if (this.round && !this.isPaused()) Input.lock();
       if (!this.round) { Sfx.init(); this.menu.hop(); Sfx.play('jump'); }
     });
     const startAudio = () => {
@@ -40,14 +43,20 @@ const Game = {
     window.addEventListener('keydown', startAudio, { once: false });
     window.addEventListener('resize', () => this.resize());
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && this.round && !this.round.paused && this.round.state === 'play' && !this.autoplay) this.pause(true);
+      if (document.hidden && this.round && !this.round.net && !this.round.paused && this.round.state === 'play' && !this.autoplay) this.pause(true);
     });
+    // browsers stop drawing hidden tabs; keep an online game ticking so friends aren't frozen
+    setInterval(() => {
+      if (document.hidden && this.round && this.round.net) this.tick(performance.now(), false);
+    }, 50);
     this.resize();
     this.last = performance.now();
     this.fpsN = 0; this.fpsT = 0;
     requestAnimationFrame((t) => this.loop(t));
     const start = params.get('start');
     if (start) setTimeout(() => this.startMatch(start.split('-')[0], { type: start.split('-')[1] || 'race' }), 300);
+    const join = params.get('join');
+    if (join) setTimeout(() => { UI.openParty(join); Online.join(join); }, 300);
   },
 
   loadProfile() {
@@ -110,13 +119,22 @@ const Game = {
   // ---------- match flow ----------
   startMatch(mode, opts) {
     Sfx.init();
+    if (mode === 'party') {
+      if (Online.role !== 'host') return;
+      opts = { humans: Online.state.members.filter((m) => !m.host), bots: Online.state.bots };
+    } else if (Online.connected) {
+      UI.toast('Leave your party first to play on your own.');
+      return;
+    }
     this.lastStart = { mode, opts };
     this.match = new Match.Match(this, mode, opts);
+    if (mode === 'party') Online.hostMatch(this.match);
     UI.lobby(this.match, () => this.beginRound());
   },
   beginRound() {
     this.applyQuality();
     this.round = this.match.startRound();
+    if (this.match.mode === 'party') Online.hostRound(this.match);
     document.body.classList.add('in-round');
     UI.roundUI(true);
     Input.clearHits();
@@ -135,7 +153,8 @@ const Game = {
     this.endRoundScene();
     if (!r.done) {
       Sfx.music.start('menu');
-      UI.between(this.match, result, () => this.beginRound());
+      if (this.match.mode === 'party') Online.hostBetween(this.match, result);
+      UI.between(this.match, result, () => this.beginRound(), { host: this.match.mode === 'party' });
     } else this.showResults();
   },
   showResults() {
@@ -143,10 +162,29 @@ const Game = {
     this.lastSummary = sum;
     this.match = null;
     Sfx.music.start('menu');
+    if (sum.mode === 'party') {
+      Online.hostMatchEnd(sum);
+      sum.standings.forEach((x) => { x.you = x.pid === 'host'; });
+      UI.partyResults(sum);
+      return;
+    }
     UI.results(sum, () => this.startMatch(this.lastStart.mode, this.lastStart.opts), () => { UI.refreshMenu(); UI.show('menu'); });
   },
   quitMatch() {
     if (!this.match) { UI.show('menu'); return; }
+    if (this.match.isClient) {
+      Online.leave();
+      this.endRoundScene(); UI.clearTimers(); this.match = null;
+      Sfx.music.start('menu'); UI.refreshMenu(); UI.show('menu');
+      UI.toast('You left the party.');
+      return;
+    }
+    if (this.match.mode === 'party') {
+      Online.hostAbort();
+      this.endRoundScene(); UI.clearTimers(); this.match = null;
+      Sfx.music.start('menu'); UI.openParty();
+      return;
+    }
     const practice = this.match.mode === 'practice';
     this.match.forfeit();
     this.endRoundScene();
@@ -154,33 +192,120 @@ const Game = {
     if (practice) { this.match = null; Sfx.music.start('menu'); UI.refreshMenu(); UI.show('menu'); return; }
     this.showResults();
   },
+  isPaused() { return !!(this.round && (this.round.paused || this.round.overlay)); },
   pause(on) {
     if (!this.round) return;
     if (on && this.round.state === 'end') return;
-    this.round.paused = on;
+    // online the match can't stop for one player: the menu opens over the running game
+    if (this.round.net) this.round.overlay = on; else this.round.paused = on;
     if (on) this.pausedAt = performance.now();
     UI.pauseScreen(on);
     if (on) { this.expectUnlock = true; Input.unlock(); } else { Input.clearHits(); Input.lock(); }
   },
 
+  // ---------- online: messages from the host (this computer is a client) ----------
+  clientMatchStart(cm) {
+    UI.clearTimers();
+    if (this.round) this.endRoundScene();
+    this.match = cm;
+    UI.lobby(cm, null);
+  },
+  clientRound(m) {
+    const cm = this.match;
+    const idx = m.idx | 0;
+    if (!cm.rounds[idx]) return;
+    UI.clearTimers();
+    if (this.round) this.endRoundScene();
+    cm.roundIdx = idx;
+    const ids = new Set(Array.isArray(m.alive) ? m.alive : []);
+    cm.alive = cm.entrants.filter((e) => ids.has(e.id));
+    if (cm.current.final && cm.me && ids.has(cm.me.id)) cm.inFinal = true;
+    this.applyQuality();
+    this.round = new Round.Round(this, Object.assign({}, cm.current, { net: 'client' }), cm.alive);
+    document.body.classList.add('in-round');
+    UI.roundUI(true);
+    Input.clearHits();
+    Input.lock();
+  },
+  clientBetween(m) {
+    const cm = this.match;
+    this.endRoundScene();
+    const order = Array.isArray(m.order) ? m.order : [];
+    const result = { order, qualified: new Set(Array.isArray(m.qualified) ? m.qualified : []) };
+    order.forEach((id, i) => { if (!result.qualified.has(id)) cm.places.set(id, i + 1); });
+    cm.roundIdx = (m.idx | 0) + 1;
+    cm.alive = cm.entrants.filter((e) => result.qualified.has(e.id));
+    Sfx.music.start('menu');
+    UI.between(cm, result, null, {});
+  },
+  clientMatchEnd(m) {
+    const cm = this.match;
+    this.endRoundScene();
+    UI.clearTimers();
+    const standings = (Array.isArray(m.standings) ? m.standings : []).map((x) => ({
+      name: String(x.name || ''), place: Number(x.place) || null, left: !!x.left, you: x.pid === Online.state.myPid,
+    }));
+    const mine = standings.find((x) => x.you);
+    const place = mine ? mine.place : null;
+    const before = this.unlockSnapshot();
+    if (place) Ranked.record({ mode: 'party', place, players: m.size, won: place === 1, rounds: cm.rounds.slice(0, cm.roundIdx + 1).map((r) => r.name) });
+    const sum = { mode: 'party', place, players: m.size, won: place === 1, standings, winner: m.winner ? String(m.winner) : null, unlocks: this.newUnlocks(before) };
+    this.match = null;
+    Sfx.music.start('menu');
+    UI.partyResults(sum);
+  },
+  clientAbort() {
+    this.endRoundScene();
+    UI.clearTimers();
+    this.match = null;
+    Sfx.music.start('menu');
+    UI.openParty();
+    UI.toast('The host ended the match.');
+  },
+  onLostParty(msg) {
+    if (this.round) this.endRoundScene();
+    UI.clearTimers();
+    if (this.match && this.match.isClient) this.match = null;
+    Sfx.music.start('menu');
+    UI.refreshMenu();
+    UI.show('menu');
+    UI.toast(msg);
+  },
+  // host: a friend left; a bot carries on with their Wobbler
+  onMemberLeft(pid) {
+    const m = this.match;
+    if (!m || m.mode !== 'party' || m.isClient) return;
+    const e = m.entrants.find((x) => x.pid === pid);
+    if (!e || !e.human) return;
+    e.human = false;
+    if (this.round && this.round.byId) this.round.dropHuman(e.id);
+  },
+
   loop(now) {
     requestAnimationFrame((t) => this.loop(t));
-    const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
+    this.tick(now, true);
+  },
+  tick(now, draw) {
+    // online, a slow computer must keep up with everyone else instead of running in slow motion
+    const dt = Math.min(this.round && this.round.net ? 0.1 : 0.05, Math.max(0, (now - this.last) / 1000));
+    if (dt <= 0) return;
     this.last = now;
+    if (draw && this.noRender) draw = false;
     if (this.round) {
       if (Input.hit('Escape') || Input.hit('KeyP')) {
         // Esc can both release the mouse (which pauses) and arrive as a key press: don't undo that pause
         const fresh = performance.now() - (this.pausedAt || 0) < 350;
-        if (this.round.paused) { if (UI.menuView === 'pause' && !fresh) this.pause(false); } else this.pause(true);
+        if (this.isPaused()) { if (UI.menuView === 'pause' && !fresh) this.pause(false); } else this.pause(true);
       }
       this.round.frame(dt);
       // the round may have ended (and been disposed) during frame()
-      if (this.round) this.renderer.render(this.round.scene, this.camera);
-      else { this.menu.update(dt); this.renderer.render(this.menu.scene, this.camera); }
+      if (this.round) { if (draw) this.renderer.render(this.round.scene, this.camera); }
+      else { this.menu.update(dt); if (draw) this.renderer.render(this.menu.scene, this.camera); }
     } else {
       this.menu.update(dt);
-      this.renderer.render(this.menu.scene, this.camera);
+      if (draw) this.renderer.render(this.menu.scene, this.camera);
     }
+    if (!draw && !this.noRender) return;
     Input.clearHits();
     this.fpsN++; this.fpsT += dt;
     if (this.fpsT >= 0.5) { UI.setFps(Math.round(this.fpsN / this.fpsT) + ' fps'); this.fpsN = 0; this.fpsT = 0; }

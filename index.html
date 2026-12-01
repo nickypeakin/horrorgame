@@ -28,6 +28,10 @@
           <div class="bb-rp" id="menu-rp-text"></div>
         </div>
       </button>
+      <button class="big-btn friends" data-act="party">
+        <div class="bb-icon">👫</div>
+        <div class="bb-text"><div class="bb-title">Play with Friends</div><div class="bb-sub" id="menu-party-sub">Host or join an online party</div></div>
+      </button>
       <button class="big-btn casual" data-act="casual">
         <div class="bb-icon">🎉</div>
         <div class="bb-text"><div class="bb-title">Quick Play</div><div class="bb-sub">Just for fun. No rank on the line</div></div>
@@ -58,6 +62,47 @@
         <button class="pick" data-practice="spin"><b>🌀 Spin Cycle</b><span>Jump the sweeper, duck the high bar</span></button>
       </div>
       <button class="btn ghost" data-act="back">Back</button>
+    </div>
+  </section>
+
+  <!-- PLAY WITH FRIENDS -->
+  <section id="screen-party" class="screen modal-screen">
+    <div class="panel">
+      <div class="panel-head"><h2>Play with Friends</h2><button class="btn ghost small" data-act="back">Back</button></div>
+      <div id="party-start">
+        <div class="party-cards">
+          <div class="pcard">
+            <h3>Host a party</h3>
+            <p class="muted small">Get a code and send it to your friends.</p>
+            <button class="btn go" id="party-host">Host a party</button>
+          </div>
+          <div class="pcard">
+            <h3>Join a party</h3>
+            <p class="muted small">Type the code your friend gave you.</p>
+            <div class="join-row">
+              <input id="party-code-in" maxlength="5" placeholder="CODE" spellcheck="false" autocomplete="off" aria-label="Party code">
+              <button class="btn" id="party-join">Join</button>
+            </div>
+          </div>
+        </div>
+        <p class="muted small">Up to 8 people. Bots fill the rest of the 20 spots (the host can turn them off). Party matches don't change your rank.</p>
+      </div>
+      <div id="party-room" class="hidden">
+        <div class="party-code-row">
+          <div><div class="muted small">Party code</div><div class="party-code" id="party-code-show"></div></div>
+          <button class="btn ghost small" id="party-copy">Copy invite link</button>
+        </div>
+        <h3>Players <span id="party-count"></span></h3>
+        <div class="party-members" id="party-members"></div>
+        <h3>Bots</h3>
+        <div class="chips" id="party-bots"></div>
+        <p class="muted" id="party-wait"></p>
+        <div class="btn-row">
+          <button class="btn danger-btn" id="party-leave">Leave party</button>
+          <button class="btn go" id="party-start-btn">Start match</button>
+        </div>
+      </div>
+      <div class="party-msg" id="party-msg"></div>
     </div>
   </section>
 
@@ -149,7 +194,8 @@
             <li><b>Final:</b> grab the crown first, or be the last one standing.</li>
           </ol>
           <p>Fall off in a race and you go back to the last checkpoint flag. In survival rounds, falling knocks you out.</p>
-          <p>Lobbies are filled with bots. In Ranked they are matched to your skill.</p>
+          <p>Ranked and Quick Play lobbies are filled with bots; in Ranked they are matched to your skill.</p>
+          <p><b>Play with Friends:</b> one of you hosts a party and shares the 5-letter code (or the invite link). Everyone else joins with it. Bots fill the empty spots.</p>
         </div>
       </div>
       <button class="btn" data-act="back">Got it</button>
@@ -260,6 +306,7 @@
 </div>
 
 <script src="js/lib/three.min.js"></script>
+<script src="js/lib/peerjs.min.js"></script>
 <script src="js/util.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/input.js"></script>
@@ -274,6 +321,7 @@
 <script src="js/bots.js"></script>
 <script src="js/round.js"></script>
 <script src="js/match.js"></script>
+<script src="js/online.js"></script>
 <script src="js/menu.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>

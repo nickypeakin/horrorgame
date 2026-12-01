@@ -446,5 +446,36 @@ const Phys = (() => {
     }
   }
 
-  return { G, JUMP, RUN, TOP, Collider, World, Body, drive, stepBody, collidePairs, closestPoint, contact, makeRes };
+  // Push one body out of others without moving them (online: you can't shove someone else's Wobbler,
+  // only bounce off where they are)
+  function collideOne(a, list) {
+    if (!a.active || a.frozen) return;
+    for (let j = 0; j < list.length; j++) {
+      const b = list[j];
+      if (!b.active || b === a) continue;
+      const dy = b.pos.y - a.pos.y;
+      if (dy > 1.05 || dy < -1.05) continue;
+      const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
+      const d2 = dx * dx + dz * dz;
+      if (Math.abs(dy) > 0.55) {
+        if (d2 < 0.6 && dy < 0 && a.vel.y < 0) { a.vel.y = 7; a.ev.bump = 1; a.diveUsed = false; }
+        continue;
+      }
+      const min = 0.92;
+      if (d2 >= min * min || d2 < 1e-8) continue;
+      const d = Math.sqrt(d2);
+      const nx = dx / d, nz = dz / d;
+      const push = min - d;
+      a.pos.x -= nx * push; a.pos.z -= nz * push;
+      const rv = (b.vel.x - a.vel.x) * nx + (b.vel.z - a.vel.z) * nz;
+      if (rv < 0) {
+        const imp = -rv * 0.55;
+        a.vel.x -= nx * imp; a.vel.z -= nz * imp;
+        if (-rv > 4) a.ev.bump = Math.max(a.ev.bump, -rv);
+      }
+      if (b.diving && a.ghost <= 0) { a.vel.x -= nx * 5; a.vel.z -= nz * 5; a.vel.y = Math.max(a.vel.y, 3); a.stun = Math.max(a.stun, 0.3); }
+    }
+  }
+
+  return { G, JUMP, RUN, TOP, Collider, World, Body, drive, stepBody, collidePairs, collideOne, closestPoint, contact, makeRes };
 })();
