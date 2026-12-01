@@ -78,7 +78,7 @@ const Cosmetics = (() => {
   const TITLES = [
     { id: 'none', name: 'No title' },
     { id: 'rookie', name: 'Rookie' },
-    { id: 'wobbler', name: 'Professional Wobbler' },
+    { id: 'wobbler', name: 'Professional Bean' },
     { id: 'beans', name: 'Full of Beans' },
     { id: 'party', name: 'Party Animal', unlock: { party: 1 } },
     { id: 'regular', name: 'Regular', unlock: { matches: 10 } },

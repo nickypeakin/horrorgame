@@ -1,47 +1,61 @@
 'use strict';
-// The ranked system.
-//  - A hidden skill rating (MMR, Elo-style) decides how good the bots in your lobby are.
-//  - Visible Rank Points (RP) move you through 15 divisions (Bronze III .. Diamond I) and then Masters.
-//  - In Masters your RP decides your place on the season's Masters ladder (#1, #2, ...). The other
+// The ranked system: everything runs on MMR (matchmaking rating, Elo-style).
+//  - Every player has an MMR. Ranked lobbies are filled with bots near your MMR.
+//  - After a ranked match your MMR goes up or down depending on how you placed against
+//    everyone else's MMR: beating higher-rated players gains more, losing to lower-rated ones costs more.
+//  - Your rank comes straight from your MMR: 15 divisions from Bronze III to Diamond I (50 MMR each),
+//    then Masters from 1550 MMR.
+//  - In Masters you also get a number (#1, #2, ...) on the season's Masters ladder. The other
 //    Masters players on that ladder are simulated bot players who keep playing as you do.
-//  - The first 5 ranked matches are placement matches. After them you are placed from your MMR.
+//  - The first 5 ranked matches are placement matches: your MMR moves fast and your rank is
+//    shown once they are done.
 const Ranked = (() => {
   const TIERS = [
-    { id: 'bronze', name: 'Bronze', color: '#e09a5c', dark: '#7a4520', entry: 0 },
-    { id: 'silver', name: 'Silver', color: '#d6dfeb', dark: '#5d6b80', entry: 4 },
-    { id: 'gold', name: 'Gold', color: '#ffd23f', dark: '#a0700a', entry: 8 },
-    { id: 'platinum', name: 'Platinum', color: '#5fe0cf', dark: '#1d7d76', entry: 12 },
-    { id: 'diamond', name: 'Diamond', color: '#9ccfff', dark: '#3456c4', entry: 16 },
-    { id: 'masters', name: 'Masters', color: '#ff6fb5', dark: '#7d1d63', entry: 20 },
+    { id: 'bronze', name: 'Bronze', color: '#e09a5c', dark: '#7a4520', from: 0 },
+    { id: 'silver', name: 'Silver', color: '#d6dfeb', dark: '#5d6b80', from: 950 },
+    { id: 'gold', name: 'Gold', color: '#ffd23f', dark: '#a0700a', from: 1100 },
+    { id: 'platinum', name: 'Platinum', color: '#5fe0cf', dark: '#1d7d76', from: 1250 },
+    { id: 'diamond', name: 'Diamond', color: '#9ccfff', dark: '#3456c4', from: 1400 },
+    { id: 'masters', name: 'Masters', color: '#ff6fb5', dark: '#7d1d63', from: 1550 },
   ];
   const MASTERS = 15;
   const CHAMPION = MASTERS; // older name, kept for code that still uses it
+  const DIV_SIZE = 50;
   const LADDER_SIZE = 250;
   const PLACEMENTS = 5;
-  const SHIELD_GAMES = 3;
   const SEASON = 1;
-  // RP for each placement in a 20-player match (scaled for other sizes)
-  const PLACE_RP = [60, 46, 40, 35, 31, 28, 25, 22, 18, 16, 14, 12, 10, 8, 6, 5, 4, 3, 2, 1];
+  const START_MMR = 1000;
+  const K_NORMAL = 56;
+  const K_PLACEMENT = 140;
   const ROMAN = ['III', 'II', 'I'];
 
   const tierOf = (div) => Math.min(5, Math.floor(div / 3));
-  const divName = (div) => (div >= MASTERS ? 'Masters' : TIERS[tierOf(div)].name + ' ' + ROMAN[div % 3]);
-  const divMMR = (div) => 800 + div * 50;
-  const mmrToDiv = (m) => U.clamp(Math.floor((m - 800) / 50), 0, MASTERS);
+  const divName = (div) => (div < 0 ? 'Unranked' : div >= MASTERS ? 'Masters' : TIERS[tierOf(div)].name + ' ' + ROMAN[div % 3]);
+  const divMMR = (div) => 800 + div * DIV_SIZE; // the MMR where a division starts (Bronze III starts at 0)
+  const mmrToDiv = (m) => U.clamp(Math.floor((m - 800) / DIV_SIZE), 0, MASTERS);
   const skillFromRating = (r) => U.clamp((r - 600) / 1100, 0.04, 1);
+  // how far through its division an MMR is (0..1); Masters is always full
+  const divProgress = (m) => {
+    const d = mmrToDiv(m);
+    if (d >= MASTERS) return 1;
+    return U.clamp((m - divMMR(d)) / DIV_SIZE, 0, 1);
+  };
 
   function fresh() {
     return {
-      season: SEASON, div: 0, rp: 0, mmr: 1000, placementsLeft: PLACEMENTS, placementPlaces: [],
-      shield: 0, streak: 0, peakDiv: 0, peakRp: 0,
+      season: SEASON, mmr: START_MMR, div: -1, placementsLeft: PLACEMENTS, placementPlaces: [],
+      streak: 0, peakDiv: -1, peakMmr: START_MMR,
       ranked: { played: 0, crowns: 0, finals: 0, top3: 0, sumPlace: 0, best: 0 },
       all: { matches: 0, crowns: 0, party: 0 },
       history: [],
-      ladder: null, // the Masters ladder's bot players: [{ n: name, rp, c: colour }]
+      ladder: null, // the Masters ladder's bot players: [{ n: name, m: mmr, c: colour }]
       bestMastersPos: 0, // best (lowest) Masters place ever reached, 0 = never
     };
   }
   let S = fresh();
+
+  // your rank right now (-1 while you still have placement matches)
+  const rankDiv = () => (S.placementsLeft > 0 ? -1 : mmrToDiv(S.mmr));
 
   function load() {
     const saved = U.store.get('ranked', null);
@@ -51,7 +65,11 @@ const Ranked = (() => {
       S.ranked = Object.assign(fresh().ranked, saved.ranked || {});
       S.all = Object.assign(fresh().all, saved.all || {});
       if (!Array.isArray(S.history)) S.history = [];
+      if (!Number.isFinite(S.mmr)) S.mmr = START_MMR;
+      if (!Number.isFinite(S.peakMmr)) S.peakMmr = S.mmr;
     }
+    S.div = rankDiv();
+    if (S.div > S.peakDiv) S.peakDiv = S.div;
     return S;
   }
   function save() { U.store.set('ranked', S); }
@@ -66,9 +84,9 @@ const Ranked = (() => {
   }
 
   // ---------- the Masters ladder ----------
-  // RP by ladder place: #1 about 1900, #10 about 1500, #50 about 630, #250 near 0
+  // MMR by ladder place: #1 about 2400, #10 about 2100, #50 about 1900, #250 about 1560
   function ensureLadder() {
-    if (Array.isArray(S.ladder) && S.ladder.length === LADDER_SIZE) return;
+    if (Array.isArray(S.ladder) && S.ladder.length === LADDER_SIZE && S.ladder.every((b) => Number.isFinite(b.m))) return;
     const r = U.rng(U.R.int(1, 1e9));
     const used = new Set();
     S.ladder = [];
@@ -76,31 +94,31 @@ const Ranked = (() => {
       let n = U.botName(r);
       while (used.has(n)) n = U.botName(r);
       used.add(n);
-      const rp = Math.max(0, Math.round(1900 * Math.exp(-(p - 1) / 45) + r.range(-25, 25)));
-      S.ladder.push({ n, rp, c: r.int(0, 11) });
+      const m = Math.max(1550, Math.round(1550 + 850 * Math.exp(-(p - 1) / 55) + r.range(-15, 15)));
+      S.ladder.push({ n, m, c: r.int(0, 11) });
     }
   }
   // the bots keep playing their own matches too
   function driftLadder() {
     ensureLadder();
     const r = U.rng(U.R.int(1, 1e9));
-    for (const b of S.ladder) b.rp = Math.max(0, Math.round(b.rp + r.gauss() * 14 + 0.5));
+    for (const b of S.ladder) b.m = Math.max(1550, Math.round(b.m + r.gauss() * 10 + 0.2));
   }
-  function mastersPos(rp) {
-    if (S.div < MASTERS || S.placementsLeft > 0) return 0;
+  function mastersPos(mmr) {
+    const mine = mmr == null ? S.mmr : mmr;
+    if (S.placementsLeft > 0 || mmrToDiv(mine) < MASTERS) return 0;
     ensureLadder();
-    const mine = rp == null ? S.rp : rp;
     let above = 0;
-    for (const b of S.ladder) if (b.rp > mine) above++;
+    for (const b of S.ladder) if (b.m > mine) above++;
     return above + 1;
   }
-  // the ladder around a place, with you in it
+  // the ladder's top 10 and the players around you
   function ladderView(around) {
     ensureLadder();
-    const you = S.div >= MASTERS && S.placementsLeft === 0;
-    const rows = S.ladder.map((b) => ({ name: b.n, rp: b.rp, c: b.c, you: false }));
-    if (you) rows.push({ name: null, rp: S.rp, you: true });
-    rows.sort((a, b) => b.rp - a.rp || (a.you ? -1 : b.you ? 1 : 0));
+    const you = rankDiv() >= MASTERS;
+    const rows = S.ladder.map((b) => ({ name: b.n, mmr: b.m, c: b.c, you: false }));
+    if (you) rows.push({ name: null, mmr: S.mmr, you: true });
+    rows.sort((a, b) => b.mmr - a.mmr || (a.you ? -1 : b.you ? 1 : 0));
     rows.forEach((row, i) => { row.pos = i + 1; });
     const top = rows.slice(0, 10);
     let near = [];
@@ -111,39 +129,43 @@ const Ranked = (() => {
     return { top, near, size: rows.length };
   }
 
-  // The rating range of bots in your next ranked lobby
+  // The MMRs of the bots in your next ranked lobby
   function lobbyRatings(n, rng) {
-    const sd = S.placementsLeft > 0 ? 130 : 75;
+    const sd = S.placementsLeft > 0 ? 130 : 80;
     const out = [];
-    for (let i = 0; i < n; i++) out.push(U.clamp(S.mmr + rng.gauss() * sd, 500, 2000));
+    for (let i = 0; i < n; i++) out.push(Math.round(U.clamp(S.mmr + rng.gauss() * sd, 500, 2600)));
     return out;
   }
 
-  function placeRP(place, players) {
-    const idx = Math.round((place - 1) / Math.max(1, players - 1) * (PLACE_RP.length - 1));
-    return PLACE_RP[U.clamp(idx, 0, PLACE_RP.length - 1)];
+  // The MMR maths, shared with the results screen
+  // opponents: [{ rating, place|null }]; place null = "still in when you went out" (they beat you)
+  function mmrChange(myMmr, place, opponents, K) {
+    let sum = 0, expAbove = 0, beat = 0, lostTo = 0, avg = 0;
+    for (const o of opponents) {
+      const sc = o.place == null ? 0 : (place < o.place ? 1 : place > o.place ? 0 : 0.5);
+      const exp = 1 / (1 + Math.pow(10, (o.rating - myMmr) / 400));
+      sum += sc - exp;
+      expAbove += 1 - exp;
+      if (sc === 1) beat++; else if (sc === 0) lostTo++;
+      avg += o.rating;
+    }
+    const n = Math.max(1, opponents.length);
+    return {
+      delta: Math.round(K * sum / n), beat, lostTo,
+      expectedPlace: Math.max(1, Math.round(1 + expAbove)), avgOpp: Math.round(avg / n),
+    };
   }
 
   // m: { place, players, won, reachedFinal, opponents: [{rating, place|null}] }
-  // place null for an opponent means "still in the match when you went out" (they finished above you)
   function applyRanked(m) {
-    const before = { div: S.div, rp: S.rp, placementsLeft: S.placementsLeft, mmr: S.mmr, mpos: mastersPos() };
+    const before = { div: rankDiv(), mmr: S.mmr, placementsLeft: S.placementsLeft, mpos: mastersPos() };
     driftLadder();
-    const res = { lines: [], before, promoted: false, demoted: false, shieldUsed: false, placed: false, placement: false };
+    const placement = S.placementsLeft > 0;
+    const c = mmrChange(S.mmr, m.place, m.opponents, placement ? K_PLACEMENT : K_NORMAL);
+    S.mmr = U.clamp(S.mmr + c.delta, 400, 3000);
+    const res = Object.assign({ before, mmrDelta: c.delta, placement, placed: false, promoted: false, demoted: false }, c);
 
-    // ---- hidden MMR (multiplayer Elo) ----
-    let sum = 0;
-    for (const o of m.opponents) {
-      const sc = o.place == null ? 0 : (m.place < o.place ? 1 : m.place > o.place ? 0 : 0.5);
-      const exp = 1 / (1 + Math.pow(10, (o.rating - S.mmr) / 400));
-      sum += sc - exp;
-    }
-    const K = S.placementsLeft > 0 ? 170 : 64;
-    const mmrDelta = Math.round(K * sum / Math.max(1, m.opponents.length));
-    S.mmr = U.clamp(S.mmr + mmrDelta, 400, 2400);
-    res.mmrDelta = mmrDelta;
-
-    // ---- stats ----
+    // stats
     S.ranked.played++;
     S.ranked.sumPlace += m.place;
     if (!S.ranked.best || m.place < S.ranked.best) S.ranked.best = m.place;
@@ -151,67 +173,23 @@ const Ranked = (() => {
     if (m.reachedFinal) S.ranked.finals++;
     if (m.place <= 3) S.ranked.top3++;
     S.streak = m.reachedFinal ? S.streak + 1 : 0;
+    S.peakMmr = Math.max(S.peakMmr || 0, S.mmr);
 
-    // ---- placement matches ----
-    if (S.placementsLeft > 0) {
-      res.placement = true;
+    if (placement) {
       S.placementsLeft--;
       S.placementPlaces.push(m.place);
       res.placementIndex = PLACEMENTS - S.placementsLeft;
-      if (S.placementsLeft === 0) {
-        res.placed = true;
-        S.div = U.clamp(mmrToDiv(S.mmr), 0, 8); // placements can put you as high as Gold I
-        S.rp = S.div >= 8 && mmrToDiv(S.mmr) > 8 ? 50 : U.clamp(Math.round(((S.mmr - 800) % 50) / 50 * 100), 0, 90);
-        S.peakDiv = Math.max(S.peakDiv, S.div);
-        S.shield = SHIELD_GAMES;
-      }
-      res.after = { div: S.div, rp: S.rp };
-      res.rpDelta = 0;
-      save();
-      return res;
+      res.placed = S.placementsLeft === 0;
     }
-
-    // ---- RP ----
-    const tier = tierOf(S.div);
-    const base = placeRP(m.place, m.players);
-    res.lines.push({ label: U.ordinal(m.place) + ' place', v: base });
-    let total = base;
-    if (m.won) { res.lines.push({ label: 'Crown bonus', v: 15 }); total += 15; }
-    if (m.reachedFinal && S.streak >= 2) {
-      const sb = Math.min(12, 3 * (S.streak - 1));
-      res.lines.push({ label: 'Final streak x' + S.streak, v: sb });
-      total += sb;
+    S.div = rankDiv();
+    if (S.div > S.peakDiv) S.peakDiv = S.div;
+    if (!placement) {
+      res.promoted = S.div > before.div;
+      res.demoted = S.div < before.div;
     }
-    const entry = TIERS[tier].entry;
-    if (entry) { res.lines.push({ label: TIERS[tier].name + ' entry cost', v: -entry }); total -= entry; }
-    if (total > 0) {
-      // climb faster if your skill is above your rank, slower if below
-      const target = S.div >= MASTERS ? divMMR(MASTERS) + S.rp * 0.5 : divMMR(S.div) + 25;
-      let adj = U.clamp(Math.round((S.mmr - target) / 15), -8, 10);
-      if (total + adj < 1) adj = 1 - total;
-      if (adj !== 0) {
-        res.lines.push({ label: adj > 0 ? 'Skill bonus' : 'Skill adjustment', v: adj });
-        total += adj;
-      }
-    }
-    res.rpDelta = total;
-    let rp = S.rp + total;
-    let div = S.div;
-    if (rp < 0) {
-      if (div === 0) rp = 0;
-      else if (S.shield > 0) { rp = 0; res.shieldUsed = true; res.lines.push({ label: 'Demotion shield', v: -(S.rp + total) }); }
-      else { div--; rp = 75; res.demoted = true; }
-    }
-    while (div < MASTERS && rp >= 100) {
-      rp -= 100; div++; res.promoted = true;
-    }
-    if (res.promoted) S.shield = SHIELD_GAMES;
-    else if (S.shield > 0) S.shield--;
-    S.div = div; S.rp = rp;
-    if (div > S.peakDiv || (div === S.peakDiv && rp > S.peakRp)) { S.peakDiv = div; S.peakRp = rp; }
     const mpos = mastersPos();
     if (mpos && (!S.bestMastersPos || mpos < S.bestMastersPos)) S.bestMastersPos = mpos;
-    res.after = { div, rp, mpos };
+    res.after = { div: S.div, mmr: S.mmr, mpos };
     save();
     return res;
   }
@@ -227,9 +205,9 @@ const Ranked = (() => {
   }
 
   return {
-    TIERS, MASTERS, CHAMPION, PLACEMENTS, SEASON, PLACE_RP, LADDER_SIZE,
-    tierOf, divName, divMMR, mmrToDiv, skillFromRating, placeRP, mastersPos, ladderView, ensureLadder,
-    load, save, reset, lobbyRatings, applyRanked, record, unlockStats,
+    TIERS, MASTERS, CHAMPION, PLACEMENTS, SEASON, LADDER_SIZE, DIV_SIZE, START_MMR,
+    tierOf, divName, divMMR, mmrToDiv, divProgress, skillFromRating, rankDiv, mastersPos, ladderView, ensureLadder,
+    load, save, reset, lobbyRatings, mmrChange, applyRanked, record, unlockStats,
     get state() { return S; },
   };
 })();

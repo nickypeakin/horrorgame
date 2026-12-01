@@ -5,7 +5,7 @@ const Input = (() => {
   const hits = Object.create(null);
   let mdx = 0, mdy = 0, locked = false, dragging = false;
   let canvas = null;
-  const GAME_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'];
+  const GAME_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Tab'];
 
   const touch = {
     enabled: false, stickId: null, sx: 0, sy: 0, mx: 0, my: 0,

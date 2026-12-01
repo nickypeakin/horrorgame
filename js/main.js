@@ -6,7 +6,7 @@ const Game = {
     const params = new URLSearchParams(location.search);
     this.autoplay = params.has('autoplay');
     this.noRender = params.has('norender'); // testing only
-    this.settings = Object.assign({ quality: 1, music: 0.5, sfx: 0.8, sensitivity: 1, invertY: false, showFps: false }, U.store.get('settings', {}));
+    this.settings = Object.assign({ quality: 1, music: 0.5, sfx: 0.8, sensitivity: 1, invertY: false, showFps: false, nameTags: true }, U.store.get('settings', {}));
     if (U.store.get('settings', null) === null && (('ontouchstart' in window) || (navigator.hardwareConcurrency || 4) <= 2)) this.settings.quality = 0;
     Ranked.load();
     this.loadProfile();
@@ -120,7 +120,7 @@ const Game = {
     const S = Ranked.state, p = this.profile;
     return {
       name: p.name, bg: p.banner, card: p.card, title: p.title,
-      div: S.placementsLeft > 0 ? -1 : S.div, mpos: Ranked.mastersPos(),
+      div: Ranked.rankDiv(), mpos: Ranked.mastersPos(), mmr: Math.round(S.mmr),
     };
   },
   newUnlocks(before) {
@@ -265,6 +265,7 @@ const Game = {
     UI.clearTimers();
     const standings = (Array.isArray(m.standings) ? m.standings : []).map((x) => ({
       name: String(x.name || ''), place: Number(x.place) || null, left: !!x.left, you: x.pid === Online.state.myPid,
+      mmr: Number.isFinite(x.mmr) ? Math.round(x.mmr) : null,
     }));
     const mine = standings.find((x) => x.you);
     const place = mine ? mine.place : null;

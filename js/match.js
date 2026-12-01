@@ -29,12 +29,13 @@ const Match = (() => {
         ratings = []; for (let i = 0; i < n - 1; i++) ratings.push(650 + this.rng() * 300);
       }
       const prof = game.profile;
-      this.entrants = [{ id: 0, name: prof.name || 'You', isPlayer: true, rating: st.mmr, skill: 0.8, look: { color: prof.color, hat: prof.hat, eyes: prof.eyes } }];
+      this.entrants = [{ id: 0, name: prof.name || 'You', isPlayer: true, rating: Math.round(st.mmr), unranked: st.placementsLeft > 0, skill: 0.8, look: { color: prof.color, hat: prof.hat, eyes: prof.eyes } }];
       if (mode === 'party') Object.assign(this.entrants[0], { human: true, pid: 'host' });
       const used = new Set([this.entrants[0].name]);
       for (const h of humans) {
         used.add(h.name);
-        this.entrants.push({ id: this.entrants.length, name: h.name, isPlayer: false, human: true, pid: h.pid, rating: 1000, skill: 0.5, look: h.look });
+        const mmr = h.bn && Number.isFinite(h.bn.mmr) ? h.bn.mmr : Ranked.START_MMR;
+        this.entrants.push({ id: this.entrants.length, name: h.name, isPlayer: false, human: true, pid: h.pid, rating: mmr, unranked: !!(h.bn && h.bn.div < 0), skill: 0.5, look: h.look });
       }
       ratings.forEach((r) => {
         let name = U.botName(this.rng);
@@ -132,16 +133,21 @@ const Match = (() => {
         Ranked.record({
           mode: this.mode, place, players: this.size, won,
           rounds: this.rounds.slice(0, this.roundIdx + 1).map((r) => r.name),
-          rpDelta: ranked ? ranked.rpDelta : null,
+          mmrDelta: ranked ? ranked.mmrDelta : null,
           placement: ranked ? ranked.placement : false,
-          div: Ranked.state.div, rp: Ranked.state.rp,
+          div: Ranked.state.div, mmr: Math.round(Ranked.state.mmr),
         });
       }
       const unlocks = this.game.newUnlocks(unlockBefore);
       const sum = { mode: this.mode, place, players: this.size, won, reachedFinal, ranked, unlocks, rounds: this.rounds.slice(0, this.roundIdx + 1) };
+      // everyone in the match, with their MMR, for the results screen
+      sum.lobby = this.entrants.map((e) => ({
+        name: e.name, mmr: Math.round(e.isPlayer ? Ranked.state.mmr : e.rating), place: e.isPlayer ? place : (this.places.get(e.id) || null),
+        you: !!e.isPlayer, unranked: e.isPlayer ? Ranked.state.placementsLeft > 0 : !!e.unranked, human: !!e.human,
+      }));
       if (this.mode === 'party') {
         // everyone who played as a person, best first
-        sum.standings = this.entrants.filter((e) => e.pid).map((e) => ({ id: e.id, pid: e.pid, name: e.name, place: this.places.get(e.id) || null, left: !e.human && e.pid !== 'host' }))
+        sum.standings = this.entrants.filter((e) => e.pid).map((e) => ({ id: e.id, pid: e.pid, name: e.name, place: this.places.get(e.id) || null, left: !e.human && e.pid !== 'host', mmr: Math.round(e.rating) }))
           .sort((a, b) => (a.place || 99) - (b.place || 99));
         const w = this.entrants.find((e) => this.places.get(e.id) === 1);
         sum.winner = w ? w.name : null;

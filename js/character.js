@@ -1,14 +1,32 @@
 'use strict';
-// The Wobblers: round jelly-drop characters with big eyes.
+// The beans: curved jelly-bean bodies with a lighter belly, little arms and legs, and big eyes.
 const Wobbler = (() => {
   const G = () => Gfx;
-  let BODY_GEO = null, EYE_GEO = null, ARC_GEO = null, MOUTH_GEO = null, LID_GEO = null;
+  let BODY_GEO = null, EYE_GEO = null, ARC_GEO = null, MOUTH_GEO = null, LID_GEO = null, ARM_GEO = null, LEG_GEO = null;
+  const BEND = 0.12; // how much the bean curves: top and bottom lean back, the belly pushes forward
+  const bendAt = (y) => -BEND * Math.pow((y - 0.75) / 0.67, 2);
   function geos() {
     if (BODY_GEO) return;
-    const pts = [[0, 0], [0.28, 0.01], [0.42, 0.06], [0.5, 0.18], [0.535, 0.35], [0.535, 0.6], [0.5, 0.85],
-      [0.44, 1.05], [0.34, 1.2], [0.2, 1.3], [0.0, 1.34]].map((p) => new THREE.Vector2(p[0], p[1]));
-    BODY_GEO = Gfx.share(new THREE.LatheGeometry(pts, 22));
+    // a jelly bean: rounded ends, a touch wider low down
+    const pts = [[0, 0.16], [0.13, 0.162], [0.25, 0.18], [0.35, 0.23], [0.42, 0.3], [0.455, 0.37], [0.47, 0.44], [0.475, 0.52],
+      [0.476, 0.6], [0.475, 0.68], [0.47, 0.77], [0.465, 0.86], [0.44, 1.0], [0.4, 1.13], [0.34, 1.24], [0.26, 1.33], [0.16, 1.39], [0.07, 1.415], [0, 1.42]]
+      .map((p) => new THREE.Vector2(p[0], p[1]));
+    BODY_GEO = Gfx.share(new THREE.LatheGeometry(pts, 36));
+    const P = BODY_GEO.attributes.position;
+    // paint a soft lighter belly on the front with vertex colours (1 = belly, 0.8 = the rest)
+    const col = [];
+    for (let i = 0; i < P.count; i++) {
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+      const e = 1 - (x / 0.3) * (x / 0.3) - ((y - 0.56) / 0.3) * ((y - 0.56) / 0.3);
+      const m = z > 0.15 ? U.smooth(U.clamp(e / 0.35, 0, 1)) : 0;
+      const v = 0.8 + 0.2 * m;
+      col.push(v, v, v);
+      P.setZ(i, z + bendAt(y));
+    }
+    BODY_GEO.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     BODY_GEO.computeVertexNormals();
+    ARM_GEO = Gfx.share(new THREE.CapsuleGeometry(0.075, 0.2, 4, 10));
+    LEG_GEO = Gfx.share(new THREE.CapsuleGeometry(0.075, 0.07, 4, 8));
     EYE_GEO = Gfx.share(new THREE.SphereGeometry(1, 16, 12));
     ARC_GEO = Gfx.share(new THREE.TorusGeometry(0.085, 0.028, 6, 14, Math.PI));
     MOUTH_GEO = Gfx.share(new THREE.TorusGeometry(0.07, 0.02, 6, 14, Math.PI));
@@ -173,14 +191,14 @@ const Wobbler = (() => {
       return m;
     };
     if (style === 'happy') {
-      for (const s of [-1, 1]) mk(ARC_GEO, 0x1b1b26, 1, 1, 1, s * 0.16, 0.92, 0.47).rotation.x = -0.15;
+      for (const s of [-1, 1]) mk(ARC_GEO, 0x1b1b26, 1, 1, 1, s * 0.15, 1.02, 0.44).rotation.x = -0.2;
       return;
     }
     for (const s of [-1, 1]) {
-      mk(EYE_GEO, 0xffffff, 0.15, 0.17, 0.08, s * 0.16, 0.93, 0.45).rotation.y = s * 0.28;
-      mk(EYE_GEO, 0x1b1b26, 0.075, 0.09, 0.04, s * 0.15, 0.92, 0.52).rotation.y = s * 0.28;
-      mk(EYE_GEO, 0xffffff, 0.025, 0.025, 0.015, s * 0.15 - 0.025, 0.96, 0.555);
-      if (style === 'fierce') mk(Gfx.boxGeo(0.2, 0.05, 0.05, 1), 0x1b1b26, 1, 1, 1, s * 0.16, 1.1, 0.47).rotation.z = s * 0.38;
+      mk(EYE_GEO, 0xffffff, 0.14, 0.17, 0.08, s * 0.15, 1.03, 0.41).rotation.y = s * 0.3;
+      mk(EYE_GEO, 0x1b1b26, 0.072, 0.092, 0.04, s * 0.14, 1.02, 0.475).rotation.y = s * 0.3;
+      mk(EYE_GEO, 0xffffff, 0.024, 0.024, 0.015, s * 0.14 - 0.024, 1.06, 0.505);
+      if (style === 'fierce') mk(Gfx.boxGeo(0.19, 0.05, 0.05, 1), 0x1b1b26, 1, 1, 1, s * 0.15, 1.2, 0.41).rotation.z = s * 0.38;
     }
   }
 
@@ -193,15 +211,15 @@ const Wobbler = (() => {
     buildEyes(tmp, style);
     const mouth = new THREE.Mesh(MOUTH_GEO);
     mouth.userData.color = 0x5a1f2e;
-    mouth.position.set(0, 0.74, 0.5);
-    mouth.rotation.set(-0.3, 0, Math.PI);
+    mouth.position.set(0, 0.85, 0.465);
+    mouth.rotation.set(-0.15, 0, Math.PI);
     tmp.add(mouth);
     for (const sx of [-1, 1]) {
       const ch = new THREE.Mesh(EYE_GEO);
       ch.userData.color = 0xff94b9;
       ch.scale.set(0.07, 0.045, 0.03);
-      ch.position.set(sx * 0.3, 0.78, 0.45);
-      ch.rotation.y = sx * 0.55;
+      ch.position.set(sx * 0.28, 0.9, 0.405);
+      ch.rotation.y = sx * 0.6;
       tmp.add(ch);
     }
     tmp.updateMatrixWorld(true);
@@ -229,6 +247,15 @@ const Wobbler = (() => {
     return g;
   }
   let faceMat = null;
+  const bellyMats = new Map();
+  function bellyMat(color) {
+    let m = bellyMats.get(color);
+    if (!m) {
+      m = new THREE.MeshToonMaterial({ color: U.shade(color, 0.22), vertexColors: true, gradientMap: Gfx.gradientMap() });
+      bellyMats.set(color, m);
+    }
+    return m;
+  }
 
   function build(cos) {
     geos();
@@ -242,8 +269,11 @@ const Wobbler = (() => {
     pose.add(inner);
     const squash = new THREE.Group();
     inner.add(squash);
-    const bodyMat = T(color);
-    const body = new THREE.Mesh(BODY_GEO, bodyMat);
+    // the body material is a bit lighter than the chosen colour: the painted belly shows it light,
+    // everywhere else the vertex colour darkens it back to about the chosen colour
+    // arms, legs and lids match the body's (non-belly) shade
+    const bodyMat = T(new THREE.Color(U.shade(color, 0.22)).multiplyScalar(0.8).getHex());
+    const body = new THREE.Mesh(BODY_GEO, bellyMat(color));
     body.castShadow = true;
     squash.add(body);
     if (!faceMat) faceMat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: Gfx.gradientMap() });
@@ -254,19 +284,32 @@ const Wobbler = (() => {
       for (const s of [-1, 1]) {
         const lid = new THREE.Mesh(LID_GEO, bodyMat);
         lid.scale.set(0.165, 0.18, 0.1);
-        lid.position.set(s * 0.16, 0.93, 0.45);
-        lid.rotation.set(-0.35, s * 0.28, 0);
+        lid.scale.set(0.155, 0.18, 0.1);
+        lid.position.set(s * 0.15, 1.03, 0.41);
+        lid.rotation.set(-0.35, s * 0.3, 0);
         squash.add(lid);
       }
     }
+    // little legs and feet
     const footMat = T(U.shade(color, -0.35));
-    const feet = [-1, 1].map((s) => part(EYE_GEO, footMat, 0.16, 0.09, 0.22, s * 0.19, 0.07, 0.04, inner, true));
-    const hands = [-1, 1].map((s) => part(EYE_GEO, bodyMat, 0.12, 0.12, 0.12, s * 0.57, 0.55, 0, squash, true));
+    const legs = [-1, 1].map((s) => part(LEG_GEO, bodyMat, 1, 1, 1, s * 0.17, 0.16, 0, inner, true));
+    const feet = [-1, 1].map((s) => part(EYE_GEO, footMat, 0.12, 0.075, 0.18, s * 0.17, 0.065, 0.05, inner, true));
+    // arms that swing from the shoulders
+    const arms = [-1, 1].map((s) => {
+      const piv = new THREE.Group();
+      piv.position.set(s * 0.43, 0.8, 0.02);
+      squash.add(piv);
+      const arm = part(ARM_GEO, bodyMat, 1, 1, 1, 0, -0.16, 0, piv, true);
+      arm.userData.side = s;
+      piv.userData.side = s;
+      return piv;
+    });
     const hat = getHat(cos.hat || 'none');
-    hat.position.y += 1.3;
+    hat.position.y += 1.33;
+    hat.position.z -= 0.06;
     squash.add(hat);
     return {
-      root, pose, inner, squash, body, face, feet, hands, hat,
+      root, pose, inner, squash, body, face, feet, legs, arms, hat,
       spin: hat.getObjectByName('spin') || null, bob: hat.getObjectByName('bob') || null,
       phase: Math.random() * 6, sq: 1, sqv: 0, lean: 0, wob: 0,
     };
@@ -291,13 +334,23 @@ const Wobbler = (() => {
     const walk = grounded ? U.clamp(hs / 7, 0, 1) : 0;
     m.phase += dt * (2 + hs * 1.9);
     const sw = Math.sin(m.phase);
-    m.feet[0].position.z = 0.04 + sw * 0.17 * walk;
-    m.feet[1].position.z = 0.04 - sw * 0.17 * walk;
-    m.feet[0].position.y = 0.07 + Math.max(0, Math.cos(m.phase)) * 0.09 * walk;
-    m.feet[1].position.y = 0.07 + Math.max(0, -Math.cos(m.phase)) * 0.09 * walk;
-    const armUp = grounded ? 0 : 0.35;
-    m.hands[0].position.set(-0.57, 0.55 + armUp + (grounded ? 0 : Math.sin(t * 20) * 0.05), -sw * 0.16 * walk);
-    m.hands[1].position.set(0.57, 0.55 + armUp + (grounded ? 0 : Math.cos(t * 20) * 0.05), sw * 0.16 * walk);
+    for (let i = 0; i < 2; i++) {
+      const dir = i ? -1 : 1;
+      const fz = 0.05 + dir * sw * 0.17 * walk;
+      const fy = 0.065 + Math.max(0, dir * Math.cos(m.phase)) * 0.09 * walk;
+      m.feet[i].position.z = fz;
+      m.feet[i].position.y = fy;
+      m.legs[i].position.z = fz * 0.6;
+      m.legs[i].position.y = 0.15 + (fy - 0.065) * 0.8;
+    }
+    // arms: swing when walking, flail up in the air
+    const air = grounded ? 0 : 1;
+    m.armUp = U.damp(m.armUp || 0, air, 12, dt);
+    for (const a of m.arms) {
+      const s = a.userData.side;
+      a.rotation.x = -s * sw * 0.7 * walk + (air ? Math.sin(t * 18 + s) * 0.35 : 0);
+      a.rotation.z = s * (0.35 + m.armUp * 1.6);
+    }
     m.squash.position.y = walk * Math.abs(Math.cos(m.phase)) * 0.06;
     // lean + dive + stun tumble
     m.lean = U.damp(m.lean, U.clamp(hs / Phys.RUN, 0, 1.3) * 0.16, 10, dt);

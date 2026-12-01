@@ -2,7 +2,7 @@
 
 A wobbly 3D obstacle-course party game with a ranked ladder. It runs in a web browser (including a school Chromebook) with nothing to install and no build step. All the 3D models, textures, music and sounds are made by code when the game starts.
 
-You play as a **Wobbler**, a round jelly-drop with big eyes. Each match drops 20 Wobblers into a series of rounds until one of them wins the crown.
+You play as a **bean**: a curved jelly-bean with a lighter belly, little arms and legs, and big eyes. Each match drops 20 beans into a series of rounds until one of them wins the crown.
 
 ## How to run it
 
@@ -18,7 +18,7 @@ Then go to `http://localhost:8000`. It also works on GitHub Pages: turn Pages on
 
 | Round | What happens | Who goes through |
 |---|---|---|
-| 1. Race | 20 Wobblers race over a random obstacle course | First 12 over the line |
+| 1. Race | 20 beans race over a random obstacle course | First 12 over the line |
 | 2. Race or survival | Another race, **Tumble Tiles** or **Spin Cycle** | 6 |
 | 3. Final | **Crown Climb** (first to grab the crown), Tumble Tiles or Spin Cycle (last one standing) | 1 winner 👑 |
 
@@ -35,37 +35,42 @@ Ranked and Quick Play lobbies are filled with bots. To play against real people,
 3. Friends click **Play with Friends**, type the code and press **Join**. Up to 8 people per party.
 4. The host picks the bots (**None, Easy, Normal or Hard**) and presses **Start match**.
 
-- With bots on, the match is the usual 20 Wobblers and 3 rounds, with bots filling the empty spots. With no bots, the rounds shrink to fit (2–3 players go straight to a final, 4–7 get a race and a final).
+- With bots on, the match is the usual 20 beans and 3 rounds, with bots filling the empty spots. With no bots, the rounds shrink to fit (2–3 players go straight to a final, 4–7 get a race and a final).
 - If you're knocked out, you keep watching your friends until the match ends. At the end everyone sees the party standings.
 - Party matches count toward crowns and unlocks, but not toward your rank.
-- If someone's connection drops, a bot takes over their Wobbler. If the host leaves, the party ends.
+- If someone's connection drops, a bot takes over their bean. If the host leaves, the party ends.
 - The menu (Esc) doesn't pause an online game.
 
-**How it works:** the browsers connect directly to each other (WebRTC) using [PeerJS](https://peerjs.com). A free public PeerJS server introduces the players to each other, and PeerJS's relay servers help when a direct connection isn't possible. The host's game runs the match, the rules and the bots. Each player's own Wobbler moves on their own computer, so the controls feel instant, and its position is sent to the host, which shares everyone's positions back out 20 times a second.
+**How it works:** the browsers connect directly to each other (WebRTC) using [PeerJS](https://peerjs.com). A free public PeerJS server introduces the players to each other, and PeerJS's relay servers help when a direct connection isn't possible. The host's game runs the match, the rules and the bots. Each player's own bean moves on their own computer, so the controls feel instant, and its position is sent to the host, which shares everyone's positions back out 20 times a second.
 
 **If it won't connect:** some school and office networks block this kind of connection. Try a different network (for example a phone hotspot). Keep the host's game tab open and in front; browsers slow down background tabs.
 
 **Running your own matchmaking server (optional):** install the [PeerJS server](https://github.com/peers/peerjs-server) and add `?peerhost=your.server&peerport=443&peerpath=/` to the game's address (add `&peersecure=0` for plain http). Everyone in the party needs to use the same address.
 
-## Ranked
+## Ranked (MMR)
 
-| Tier | Divisions | RP lost per match (entry cost) |
+Ranked runs on **MMR** (matchmaking rating, Elo-style). Everyone has one, and you start at 1000.
+
+| Rank | MMR | Divisions |
 |---|---|---|
-| Bronze | III, II, I | none |
-| Silver | III, II, I | 4 |
-| Gold | III, II, I | 8 |
-| Platinum | III, II, I | 12 |
-| Diamond | III, II, I | 16 |
-| Masters | none: you get a number, #1, #2, #3… | 20 |
+| Bronze | below 950 | III, II, I |
+| Silver | 950–1099 | III, II, I |
+| Gold | 1100–1249 | III, II, I |
+| Platinum | 1250–1399 | III, II, I |
+| Diamond | 1400–1549 | III, II, I |
+| Masters | 1550 and up | none: you get a number, #1, #2, #3… |
 
-- **Placement matches:** your first 5 ranked matches place you (as high as Gold I) based on how you did.
-- **Rank Points (RP):** each division needs 100 RP. You earn RP for your placement (1st = 60, down to 1 for 20th), plus a **+15 crown bonus** for winning. From Silver up, each match has an entry cost, so a poor finish can lose RP.
-- **Skill rating (MMR):** a hidden Elo-style rating that goes up when you beat bots rated above you. Ranked lobbies are filled with bots near your skill rating, and bot skill controls their speed, reaction time and how often they notice hazards. If your skill rating is above your rank you climb faster (skill bonus); if it's below, gains are smaller.
-- **Final streak:** reaching the final in matches in a row adds bonus RP.
-- **Demotion shield:** after a promotion you can't drop a division for 3 matches. Without a shield, going below 0 RP drops you one division (to 75 RP). Bronze never loses RP.
-- **Masters:** after Diamond I there are no divisions. Your RP keeps counting and puts you on the season's **Masters ladder**, so your rank reads "Masters #22" and so on. The other 250 Masters players on that ladder are bot players who keep playing as you do, so your number can move. Newly promoted players start near the bottom; reaching #1 takes a long winning run.
+- **Your rank is your MMR.** Each division is 50 MMR wide, so when your MMR crosses a line you're promoted or demoted.
+- **After every ranked match** your MMR changes based on how you placed against everyone else's MMR. Beating higher-rated players earns more; losing to lower-rated players costs more. In an evenly matched lobby, 1st is worth about +28 and last about −28, and a middle finish about 0.
+- **Placement matches:** in your first 5 ranked matches your MMR moves about 2.5 times faster, then your rank appears.
+- **Matchmaking:** Ranked lobbies are filled with bots near your MMR, and higher-rated bots are faster and better at dodging.
+- **You can see everyone's MMR:**
+  - **Lobby:** every player with their rank and MMR (highest first), plus the lobby average, the MMR range and how much is at stake: what you'd gain for 1st and lose for last.
+  - **In a match:** a name tag with MMR over every nearby bean (Settings can turn the tags off), and hold **Tab** (or tap 👥 on a touchscreen) for a scoreboard of every player's rank, MMR and status.
+  - **Between rounds and on the results screen:** everyone's MMR. The results screen also explains your change: your place, the place your MMR predicted, how many players you beat, the lobby average, and the MMR gained or lost.
+- **Masters:** from 1550 MMR your MMR also puts you on the season's **Masters ladder**, so your rank reads "Masters #22" and so on. The other 250 Masters players on that ladder are bot players (about 1550–2400 MMR) who keep playing as you do, so your number can move.
 - **Leaving a ranked match** counts as being knocked out at your current place.
-- The **Ranks** screen shows your banner and rank, the tier ladder, season stats (matches, crowns, finals, top-3s, average and best place, peak rank, skill rating), your ranked card collection, the Masters ladder (top 10 plus the players around you) and your recent matches.
+- The **Ranks** screen shows your banner and rank, the MMR range of each rank, season stats (matches, crowns, finals, top-3s, average and best place, peak rank, MMR, peak MMR), your ranked card collection, the Masters ladder (top 10 plus the players around you) and your recent matches with their MMR changes.
 - Progress is saved in your browser on that computer. Settings has a button to reset it.
 
 **Rewards:** reaching each tier unlocks a colour and a hat (Propeller at Silver, Horns at Gold, Halo at Platinum, Star Tiara at Diamond, Masters Laurel at Masters). Winning a crown unlocks the Crown hat, 5 crowns the Top Hat.
@@ -76,7 +81,7 @@ Ranked and Quick Play lobbies are filled with bots. To play against real people,
 - **Your banner** is your nameplate. It shows your name, an equipped ranked card, a title, and your rank (with your Masters number once you're there). It's on the main menu (click it to change it), on the Ranks screen, and in online parties your friends see it.
 - **Customise it** in **Style → Banner**: pick a background, equip a ranked card and choose a title.
   - **Backgrounds:** Candy, Sky, Mint, Grape and Night to start; Party Stripes (5 matches), Best Friends (a match with friends), Confetti (first crown), Royal (5 crowns), one per rank (Bronze Shine … Masters Flame) and Number One for the Masters #1.
-  - **Titles:** Rookie, Professional Wobbler and Full of Beans to start; Party Animal, Regular, Marathon Runner, First Crown, Crown Collector, Finalist, one per rank (Bronze Brawler, Silver Sprinter, Golden Bean, Platinum Pro, Diamond Dasher, Master Bean), Top 10 Master and The #1 Master.
+  - **Titles:** Rookie, Professional Bean and Full of Beans to start; Party Animal, Regular, Marathon Runner, First Crown, Crown Collector, Finalist, one per rank (Bronze Brawler, Silver Sprinter, Golden Bean, Platinum Pro, Diamond Dasher, Master Bean), Top 10 Master and The #1 Master.
 - New cards, backgrounds and titles appear on the results screen the moment you unlock them.
 
 ## Other modes
@@ -96,6 +101,7 @@ Ranked and Quick Play lobbies are filled with bots. To play against real people,
 | Mouse | Look around (click the game to lock the mouse, or drag) |
 | <kbd>Esc</kbd> or <kbd>P</kbd> | Pause |
 | <kbd>F</kbd> (hold) | Fast-forward while watching after you qualify |
+| <kbd>Tab</kbd> (hold) | Scoreboard: every player's rank and MMR |
 
 On a touchscreen there's a joystick on the left, drag on the right to look, and Jump and Dive buttons.
 
@@ -112,15 +118,15 @@ Music and sound volume, camera speed, invert camera, graphics quality (Low turns
 | `js/match.js` | A match: the lobby, the 3 rounds, places |
 | `js/round.js` | One round: rules, camera, qualifying and knock-outs; online it also mirrors the host's game |
 | `js/online.js` | Online parties: hosting, joining, party codes, heartbeats, sending game state between players |
-| `js/ranked.js` | Ranks, RP, skill rating, placements, stats and history |
+| `js/ranked.js` | MMR, ranks, placements, the Masters ladder, stats and history |
 | `js/arenas.js`, `js/segments.js`, `js/kit.js` | The race course builder and its 9 obstacle sections, Tumble Tiles, Spin Cycle |
 | `js/physics.js` | A small physics engine for round characters and moving obstacles |
 | `js/bots.js` | Bot brains for races, tiles and the spinner |
-| `js/character.js`, `js/cosmetics.js` | The Wobblers, their hats, eyes and colours |
+| `js/character.js`, `js/cosmetics.js` | The beans; their hats, eyes, colours, ranked cards, banners and titles |
 | `js/gfx.js`, `js/menu.js` | Materials, generated textures, sky and scenery, the menu scene |
-| `js/ui.js` | Menus, rank emblems, lobby, results and RP animations |
+| `js/ui.js` | Menus, rank emblems, cards and banners, the lobby, scoreboard, results and MMR animations |
 | `js/audio.js`, `js/input.js` | Generated sound effects and music; keyboard, mouse and touch |
 | `js/lib/three.min.js` | [three.js](https://threejs.org) r149 (MIT licence) |
 | `js/lib/peerjs.min.js` | [PeerJS](https://peerjs.com) 1.5.5 (MIT licence) |
 
-For testing, `index.html?autoplay` lets a bot drive your Wobbler, and `WR.sim(10)` in the browser console runs 10 seconds of the current round instantly.
+For testing, `index.html?autoplay` lets a bot drive your bean, and `WR.sim(10)` in the browser console runs 10 seconds of the current round instantly.

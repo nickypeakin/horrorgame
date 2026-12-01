@@ -138,7 +138,7 @@ const Round = (() => {
         // puppets are moved by the network: on a client everyone but you, on the host your friends
         ch.puppet = this.net === 'client' ? !ch.isPlayer : (this.net === 'host' && !!e.pid && !ch.isPlayer);
         if (!ch.puppet && (!ch.isPlayer || this.game.autoplay)) ch.brain = new Bots.Brain(ch, ch.isPlayer ? 0.8 : e.skill, U.rng(this.cfg.seed + i * 977));
-        if (this.net && e.human && !ch.isPlayer) this.addLabel(ch);
+        if (!ch.isPlayer) this.addLabel(ch);
         if (ch.isPlayer) {
           const mk = new THREE.Mesh(markerGeo, Gfx.basic(0xffe14d));
           mk.position.y = 1.55;
@@ -152,15 +152,59 @@ const Round = (() => {
       this.byId = new Map(this.chars.map((c) => [c.id, c]));
     }
 
-    // name tag over your friends
+    // everyone's MMR, for name tags and the scoreboard
+    mmrOf(ch) {
+      return Math.round(ch.e.isPlayer ? Ranked.state.mmr : (ch.e.rating || Ranked.START_MMR));
+    }
+    unrankedOf(ch) {
+      return ch.e.isPlayer ? Ranked.state.placementsLeft > 0 : !!ch.e.unranked;
+    }
+    // name tag with MMR over every other player (friends in yellow)
     addLabel(ch) {
-      const tex = Gfx.textTex(ch.name, { w: 320, h: 80, size: 54, stroke: 12, color: '#fff7b0' });
+      const mmr = this.mmrOf(ch);
+      const unr = this.unrankedOf(ch);
+      const tier = Ranked.TIERS[Ranked.tierOf(Ranked.mmrToDiv(mmr))];
+      const friend = !!ch.e.human;
+      const tex = Gfx.canvasTex(320, 104, (g, w) => {
+        g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+        g.font = '700 40px Fredoka, "Trebuchet MS", sans-serif';
+        g.lineWidth = 10; g.strokeStyle = '#2a1d4a';
+        g.strokeText(ch.name, w / 2, 30);
+        g.fillStyle = friend ? '#fff07a' : '#ffffff';
+        g.fillText(ch.name, w / 2, 30);
+        const label = mmr + ' MMR';
+        g.font = '700 28px Fredoka, "Trebuchet MS", sans-serif';
+        const tw = g.measureText(label).width + 30;
+        const x0 = (w - tw) / 2, y0 = 60, hh = 38;
+        g.fillStyle = '#2a1d4a';
+        g.beginPath(); g.arc(x0 + hh / 2, y0 + hh / 2, hh / 2 + 3, Math.PI / 2, Math.PI * 1.5); g.arc(x0 + tw - hh / 2, y0 + hh / 2, hh / 2 + 3, -Math.PI / 2, Math.PI / 2); g.fill();
+        g.fillStyle = unr ? '#cfc8e6' : tier.color;
+        g.beginPath(); g.arc(x0 + hh / 2, y0 + hh / 2, hh / 2, Math.PI / 2, Math.PI * 1.5); g.arc(x0 + tw - hh / 2, y0 + hh / 2, hh / 2, -Math.PI / 2, Math.PI / 2); g.fill();
+        g.fillStyle = '#2a1d4a';
+        g.fillText(label, w / 2, y0 + hh / 2 + 2);
+      }, { repeat: false });
       const mat = Gfx.own(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
       const sp = new THREE.Sprite(mat);
-      sp.scale.set(3.2, 0.8, 1);
-      sp.position.y = 1.95;
+      sp.scale.set(2.6, 0.85, 1);
+      sp.position.y = 2.0;
       ch.model.root.add(sp);
       ch.label = sp;
+    }
+    // the scoreboard: everyone, their MMR and how they're doing
+    scoreRows() {
+      const A = this.arena;
+      let list;
+      if (A.kind === 'race') {
+        const rest = this.chars.filter((c) => !c.finished).sort((a, b) => A.progress(b) - A.progress(a));
+        list = this.finishOrder.concat(rest);
+      } else {
+        list = this.chars.filter((c) => !c.out).concat(this.outOrder.slice().reverse());
+      }
+      const q = this.cfg.final ? 'Won' : this.cfg.practice ? 'Finished' : 'Qualified';
+      return list.map((c, i) => ({
+        pos: i + 1, name: c.name, mmr: this.mmrOf(c), unranked: this.unrankedOf(c), you: c.isPlayer, human: !!c.e.human,
+        status: c.finished ? q : c.out ? 'Out' : A.kind === 'race' ? 'Racing' : 'Alive',
+      }));
     }
 
     // ---------- main per-frame entry ----------
@@ -399,7 +443,6 @@ const Round = (() => {
       const ch = this.byId.get(id);
       if (!ch) return;
       ch.e.human = false;
-      if (ch.label) { ch.model.root.remove(ch.label); ch.label = null; }
       if (ch.puppet && this.net === 'host') {
         ch.puppet = false;
         ch.net = null;
@@ -585,6 +628,10 @@ const Round = (() => {
         if (!ch.model.root.visible) { this.clearEv(b); continue; }
         Wobbler.animate(ch.model, b, dt, t);
         if (ch.marker) ch.marker.position.y = 1.65 + Math.sin(t * 4) * 0.08;
+        if (ch.label) {
+          const d = b.pos.distanceTo(this.cam.focus);
+          ch.label.visible = this.game.settings.nameTags !== false && this.state !== 'intro' && (d < 14 || (ch.e.human && d < 60));
+        }
         // sounds
         const g = ch.isPlayer ? 1 : this.near(b.pos) * 0.55;
         if (b.ev.jump) Sfx.play('jump', g);
@@ -720,6 +767,8 @@ const Round = (() => {
         if (f && f !== p) { h.spectate = f.name; h.ff = true; }
       }
       this.game.ui.hud(h);
+      const sb = Input.down('Tab') || this.game.ui.sbOpen;
+      this.game.ui.scoreboard(sb ? this.scoreRows() : null, this.cfg);
     }
 
     dispose() {

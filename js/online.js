@@ -71,7 +71,7 @@ const Online = (() => {
   function me() {
     const p = game.profile;
     const b = game.bannerInfo();
-    return { name: p.name, look: { color: p.color, hat: p.hat, eyes: p.eyes }, bn: { bg: b.bg, card: b.card, title: b.title, div: b.div, mpos: b.mpos } };
+    return { name: p.name, look: { color: p.color, hat: p.hat, eyes: p.eyes }, bn: { bg: b.bg, card: b.card, title: b.title, div: b.div, mpos: b.mpos, mmr: b.mmr } };
   }
   // a friend's banner: only names of things that exist in this game
   function cleanBanner(b) {
@@ -83,6 +83,7 @@ const Online = (() => {
       card: has(Cosmetics.CARDS, b.card) ? b.card : 'none',
       title: has(Cosmetics.TITLES, b.title) ? b.title : 'none',
       div, mpos: div === 15 && Number.isInteger(b.mpos) && b.mpos > 0 && b.mpos < 100000 ? b.mpos : 0,
+      mmr: Number.isFinite(b.mmr) ? U.clamp(Math.round(b.mmr), 0, 5000) : Ranked.START_MMR,
     };
   }
   // never trust what arrives over the network to be well formed
@@ -293,7 +294,8 @@ const Online = (() => {
       this.size = m.size;
       this.entrants = (m.entrants || []).map((e) => ({
         id: e.id, name: cleanName(e.name), look: cleanLook(e.look), human: !!e.human, pid: e.pid || null,
-        isPlayer: !!e.pid && e.pid === myPid, skill: 0.5, rating: 1000,
+        isPlayer: !!e.pid && e.pid === myPid, skill: 0.5,
+        rating: Number.isFinite(e.rating) ? U.clamp(Math.round(e.rating), 0, 5000) : Ranked.START_MMR, unranked: !!e.unranked,
       }));
       this.rounds = m.rounds || [];
       this.roundIdx = 0;
@@ -311,7 +313,7 @@ const Online = (() => {
     broadcastParty();
     broadcast({
       k: 'match', size: match.size,
-      entrants: match.entrants.map((e) => ({ id: e.id, name: e.name, look: e.look, human: !!e.human, pid: e.pid || null })),
+      entrants: match.entrants.map((e) => ({ id: e.id, name: e.name, look: e.look, human: !!e.human, pid: e.pid || null, rating: Math.round(e.rating || 0), unranked: !!e.unranked })),
       rounds: match.rounds.map((r) => ({ type: r.type, quota: r.quota, final: !!r.final, index: r.index, total: r.total, diff: r.diff, seed: r.seed, name: r.name })),
     });
   }

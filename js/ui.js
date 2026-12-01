@@ -61,14 +61,26 @@ const UI = (() => {
       ${glyph}${pips}</svg>`;
   }
 
+  // your rank as shown on buttons and screens: name, a line about MMR, and progress through the division
   function rankLabel() {
     const S = Ranked.state;
-    if (S.placementsLeft > 0) return { div: -1, name: 'Unranked', rp: `Placements: ${Ranked.PLACEMENTS - S.placementsLeft} / ${Ranked.PLACEMENTS} played`, frac: (Ranked.PLACEMENTS - S.placementsLeft) / Ranked.PLACEMENTS };
-    if (S.div >= Ranked.MASTERS) {
-      const pos = Ranked.mastersPos();
-      return { div: S.div, name: 'Masters #' + pos, rp: `${S.rp} RP · #${pos} of ${Ranked.LADDER_SIZE + 1}`, frac: 1, mpos: pos };
+    const mmr = Math.round(S.mmr);
+    if (S.placementsLeft > 0) {
+      const done = Ranked.PLACEMENTS - S.placementsLeft;
+      return { div: -1, name: 'Unranked', rp: `Placements ${done} / ${Ranked.PLACEMENTS} · ${mmr} MMR`, frac: done / Ranked.PLACEMENTS, mmr };
     }
-    return { div: S.div, name: Ranked.divName(S.div), rp: `${S.rp} / 100 RP`, frac: S.rp / 100 };
+    const div = Ranked.rankDiv();
+    if (div >= Ranked.MASTERS) {
+      const pos = Ranked.mastersPos();
+      return { div, name: 'Masters #' + pos, rp: `${mmr} MMR · #${pos} of ${Ranked.LADDER_SIZE + 1}`, frac: 1, mpos: pos, mmr };
+    }
+    const next = Ranked.divMMR(div + 1);
+    return { div, name: Ranked.divName(div), rp: `${mmr} MMR · ${next - mmr} to ${Ranked.divName(div + 1)}`, frac: Ranked.divProgress(S.mmr), mmr };
+  }
+  // short "Gold II · 1123" style label for any MMR (bots, friends)
+  function mmrTag(mmr, unranked) {
+    if (unranked) return 'Unranked · ' + Math.round(mmr);
+    return Ranked.divName(Ranked.mmrToDiv(mmr)) + ' · ' + Math.round(mmr);
   }
 
   // ---------------- ranked cards and banners ----------------
@@ -96,7 +108,8 @@ const UI = (() => {
     let rk = '';
     if (b.div != null) {
       const nm = b.div < 0 ? 'Unranked' : b.div >= Ranked.MASTERS ? 'Masters' + (b.mpos ? ' #' + b.mpos : '') : Ranked.divName(b.div);
-      rk = `<div class="pb-rank">${emblem(b.div)}<span>${nm}</span></div>`;
+      const mm = Number.isFinite(b.mmr) ? `<em>${Math.round(b.mmr)} MMR</em>` : '';
+      rk = `<div class="pb-rank">${emblem(b.div)}<span>${nm}</span>${mm}</div>`;
     }
     const card = b.card && b.card !== 'none' ? `<div class="pb-card">${rankCard(b.card, { size: 'mini' })}</div>` : '';
     return `<div class="pbanner${o.small ? ' small' : ''}" style="background:${bg.css}">${card}`
@@ -149,6 +162,7 @@ const UI = (() => {
     bind('set-invert', 'invertY', Boolean, 'checked');
     bind('set-quality', 'quality', Number);
     bind('set-fps', 'showFps', Boolean, 'checked');
+    bind('set-tags', 'nameTags', Boolean, 'checked');
     $('reset-ranked').addEventListener('click', () => {
       confirmBox('Reset ranked?', 'This wipes your rank, skill rating, stats and match history. Your name and style stay.', () => {
         Ranked.reset();
@@ -166,6 +180,7 @@ const UI = (() => {
     window.addEventListener('mouseup', ffOff); window.addEventListener('touchend', ffOff);
     $('spec-next').addEventListener('click', () => { api.nextSpec = true; });
     $('pause-btn').addEventListener('click', () => game.pause(true));
+    $('sb-btn').addEventListener('click', () => { api.sbOpen = !api.sbOpen; Sfx.play('click'); });
     $('pause-resume').addEventListener('click', () => { Sfx.play('click'); game.pause(false); });
     $('pause-settings').addEventListener('click', () => { Sfx.play('click'); backTarget = 'pause'; openSettings(); });
     $('pause-quit').addEventListener('click', () => {
@@ -198,9 +213,9 @@ const UI = (() => {
   function leaveText() {
     const m = game.match;
     if (!m) return 'You will leave this match.';
-    if (m.isClient) return 'You will leave the party. A bot takes over your Wobbler.';
+    if (m.isClient) return 'You will leave the party. A bot takes over your bean.';
     if (m.mode === 'party') return 'You are the host: leaving ends the match for everyone. Your party stays together.';
-    if (m.mode === 'ranked') return 'Leaving counts as being knocked out right now, so it will use your current place for RP.';
+    if (m.mode === 'ranked') return 'Leaving counts as being knocked out right now, so your MMR changes as if you placed where you are now.';
     return 'You will leave this match.';
   }
 
@@ -309,7 +324,6 @@ const UI = (() => {
     const S = Ranked.state;
     const r = rankLabel();
     let extra = '';
-    if (S.placementsLeft === 0 && S.shield > 0) extra = `<div class="muted small">🛡️ Demotion shield: ${S.shield} match${S.shield > 1 ? 'es' : ''}</div>`;
     if (S.placementsLeft > 0) extra = '<div class="muted small">Play your placement matches to get a rank</div>';
     $('rank-current').innerHTML = `${bannerHTML(game.bannerInfo(), { small: true })}${emblem(r.div)}<div class="rname">${r.name}</div>
       <div class="rp-bar"><div class="rp-fill" style="width:${Math.round(r.frac * 100)}%"></div></div>
@@ -319,8 +333,8 @@ const UI = (() => {
     const stat = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
     $('rank-stats').innerHTML = stat(rs.played, 'Ranked matches') + stat(rs.crowns, 'Crowns') + stat(rs.finals, 'Finals reached')
       + stat(rs.top3, 'Top 3 finishes') + stat(avg, 'Average place') + stat(rs.best ? U.ordinal(rs.best) : '–', 'Best place')
-      + stat(S.placementsLeft === 0 ? Ranked.divName(S.peakDiv) : '–', 'Peak rank') + stat(Math.round(S.mmr), 'Skill rating')
-      + stat(S.streak, 'Final streak');
+      + stat(S.placementsLeft === 0 ? Ranked.divName(S.peakDiv) : '–', 'Peak rank') + stat(Math.round(S.mmr), 'MMR')
+      + stat(Math.round(S.peakMmr || S.mmr), 'Peak MMR');
     const lad = $('ladder');
     lad.innerHTML = '';
     Ranked.TIERS.forEach((t, i) => {
@@ -328,8 +342,8 @@ const UI = (() => {
       const curT = S.placementsLeft === 0 ? Ranked.tierOf(S.div) : -1;
       const cls = 'ladder-tier' + (curT === i ? ' cur' : '') + (curT > i ? ' done' : '');
       const sub = i === 5 ? 'Numbered #1, #2…' : 'III · II · I';
-      const cost = t.entry ? `Entry −${t.entry} RP` : 'No RP loss';
-      const el = U.el('div', cls, `${emblem(div, { noPips: true })}<b>${t.name}</b><span>${sub}</span><span>${cost}</span>`);
+      const range = i === 5 ? '1550+ MMR' : i === 0 ? 'Below 950 MMR' : `${t.from}–${Ranked.TIERS[i + 1].from - 1} MMR`;
+      const el = U.el('div', cls, `${emblem(div, { noPips: true })}<b>${t.name}</b><span>${range}</span><span>${sub}</span>`);
       lad.appendChild(el);
     });
     // ranked card collection
@@ -349,7 +363,7 @@ const UI = (() => {
     const v = Ranked.ladderView(2);
     const inM = S.div >= Ranked.MASTERS && S.placementsLeft === 0;
     const row = (x) => `<div class="ml-row${x.you ? ' you' : ''}"><b>#${x.pos}</b><span class="dot" style="background:#${(x.you ? game.profile.color : Cosmetics.COLORS[x.c || 0].hex).toString(16).padStart(6, '0')}"></span>`
-      + `<span class="nm">${x.you ? U.esc(game.profile.name) + ' (you)' : U.esc(x.name)}</span><span>${x.rp} RP</span></div>`;
+      + `<span class="nm">${x.you ? U.esc(game.profile.name) + ' (you)' : U.esc(x.name)}</span><span>${Math.round(x.mmr)} MMR</span></div>`;
     $('mladder').innerHTML = `<div class="ml-note">${inM ? `You are <b>#${Ranked.mastersPos()}</b> of ${v.size} Masters players.` : 'Reach Masters to get your own number on this ladder.'}`
       + (S.bestMastersPos ? ` Best ever: <b>#${S.bestMastersPos}</b>.` : '') + '</div>'
       + v.top.map(row).join('') + (v.near.length ? '<div class="ml-gap">⋯</div>' + v.near.map(row).join('') : '')
@@ -360,8 +374,8 @@ const UI = (() => {
     for (const m of S.history.slice(0, 15)) {
       let delta = '';
       if (m.mode === 'ranked') {
-        if (m.placement) delta = '<span class="hdelta">Placement</span>';
-        else if (m.rpDelta != null) delta = `<span class="hdelta ${m.rpDelta >= 0 ? 'up' : 'down'}">${m.rpDelta >= 0 ? '+' : ''}${m.rpDelta} RP</span>`;
+        if (m.placement) delta = `<span class="hdelta">Placement${m.mmrDelta != null ? ` · ${m.mmrDelta >= 0 ? '+' : ''}${m.mmrDelta}` : ''}</span>`;
+        else if (m.mmrDelta != null) delta = `<span class="hdelta ${m.mmrDelta >= 0 ? 'up' : 'down'}">${m.mmrDelta >= 0 ? '+' : ''}${m.mmrDelta} MMR</span>`;
       } else delta = '<span class="hdelta"></span>';
       const row = U.el('div', 'hrow', `<span class="hplace">${m.won ? '👑' : U.ordinal(m.place)}</span>
         <span class="hrounds">${U.esc((m.rounds || []).join(' → '))}</span>
@@ -379,6 +393,7 @@ const UI = (() => {
     $('set-invert').checked = !!S.invertY;
     $('set-quality').value = String(S.quality);
     $('set-fps').checked = !!S.showFps;
+    $('set-tags').checked = S.nameTags !== false;
     $('reset-ranked').parentElement.style.display = backTarget === 'pause' ? 'none' : '';
     show('settings');
   }
@@ -392,40 +407,70 @@ const UI = (() => {
     const title = mode === 'ranked' ? 'Ranked match' : mode === 'casual' ? 'Quick Play' : mode === 'party' ? 'Party match' : 'Practice';
     $('lobby-title').textContent = title;
     const r = rankLabel();
-    $('lobby-emblem').innerHTML = mode === 'ranked' ? emblem(r.div) : '<div style="font-size:48px;text-align:center">' + (mode === 'casual' ? '🎉' : mode === 'party' ? '👫' : '🎯') + '</div>';
+    $('lobby-emblem').innerHTML = mode === 'ranked' ? emblem(r.div) : '<div class="lobby-icon">' + (mode === 'casual' ? '🎉' : mode === 'party' ? '👫' : '🎯') + '</div>';
+    $('lobby-me').innerHTML = bannerHTML(game.bannerInfo(), { small: true });
+    // everyone's MMR (yours is live, bots have theirs, friends sent theirs)
+    const mmrOf = (e) => Math.round(e.isPlayer ? S.mmr : e.rating);
+    const list = match.entrants.slice().sort((a, b) => mmrOf(b) - mmrOf(a));
+    const others = match.entrants.filter((e) => !e.isPlayer);
+    const ms = list.map(mmrOf);
+    const avg = Math.round(ms.reduce((t, x) => t + x, 0) / ms.length);
+    const lo = Math.min(...ms), hi = Math.max(...ms);
     let sub = '';
-    if (mode === 'ranked') {
-      const lo = Math.min(...match.entrants.slice(1).map((e) => e.rating)), hi = Math.max(...match.entrants.slice(1).map((e) => e.rating));
-      sub = (S.placementsLeft > 0 ? `Placement match ${Ranked.PLACEMENTS - S.placementsLeft + 1} of ${Ranked.PLACEMENTS}` : r.name + ' · ' + r.rp)
-        + ` · Bot lobby matched to your skill (${Math.round(lo)}–${Math.round(hi)})`;
-    } else if (mode === 'casual') sub = 'Relaxed bot lobby · no rank on the line';
+    if (mode === 'ranked') sub = S.placementsLeft > 0 ? `Placement match ${Ranked.PLACEMENTS - S.placementsLeft + 1} of ${Ranked.PLACEMENTS} · bots matched to your MMR` : 'Bots matched to your MMR · your MMR changes after this match';
+    else if (mode === 'casual') sub = 'Relaxed bot lobby · MMR does not change';
     else if (mode === 'party') {
       const nh = match.entrants.filter((e) => e.human).length;
       const nb = match.entrants.length - nh;
-      sub = `${nh} ${nh === 1 ? 'person' : 'people'}` + (nb ? ` + ${nb} bots` : '') + ' · no rank on the line';
+      sub = `${nh} ${nh === 1 ? 'person' : 'people'}` + (nb ? ` + ${nb} bots` : '') + ' · MMR does not change';
     } else sub = 'Easy bots · nothing counts';
     $('lobby-sub').textContent = sub;
+    const chip = (label, value) => `<div class="lchip"><span>${label}</span><b>${value}</b></div>`;
+    let chips = chip('Your MMR', `${Math.round(S.mmr)}${S.placementsLeft > 0 ? ' (placements)' : ' · ' + Ranked.divName(Ranked.rankDiv())}`)
+      + chip('Lobby average', avg + ' MMR')
+      + chip('MMR range', `${lo}–${hi}`)
+      + chip('Ranks', Ranked.divName(Ranked.mmrToDiv(lo)) + ' – ' + Ranked.divName(Ranked.mmrToDiv(hi)));
+    if (mode === 'ranked') {
+      // what's at stake: the MMR you would gain for a win and lose for last place
+      const K = S.placementsLeft > 0 ? 140 : 56;
+      const opp = (place) => others.map((e, i) => ({ rating: e.rating, place: place === 1 ? i + 2 : i + 1 }));
+      const win = Ranked.mmrChange(S.mmr, 1, opp(1), K).delta;
+      const last = Ranked.mmrChange(S.mmr, list.length, opp(list.length), K).delta;
+      chips += chip('At stake', `<span class="up">+${win}</span> for 1st · <span class="down">${last}</span> for last`);
+    }
+    $('lobby-chips').innerHTML = chips;
     const grid = $('lobby-grid');
     grid.innerHTML = '';
     $('lobby-rounds').innerHTML = '';
     $('lobby-status').textContent = 'Finding players…';
-    const list = match.entrants;
+    const fill = $('lobby-bar-fill');
+    fill.style.transition = 'none';
+    fill.style.width = '0%';
     list.forEach((e, i) => {
       later(() => {
+        const unr = e.isPlayer ? S.placementsLeft > 0 : !!e.unranked;
+        const m = mmrOf(e);
+        const div = unr ? -1 : Ranked.mmrToDiv(m);
         const col = '#' + e.look.color.toString(16).padStart(6, '0');
-        const em = mode === 'ranked' && !e.isPlayer ? emblem(Ranked.mmrToDiv(e.rating)) : '';
-        const tag = e.human && !e.isPlayer ? '<span class="friend-tag">friend</span>' : '';
-        grid.appendChild(U.el('div', 'lp' + (e.isPlayer ? ' me' : '') + (e.human ? ' human' : ''), `<span class="dot" style="background:${col}"></span><span class="nm">${U.esc(e.name)}</span>${em}${tag}`));
+        const tag = e.isPlayer ? '<span class="friend-tag you">you</span>' : e.human ? '<span class="friend-tag">friend</span>' : '';
+        grid.appendChild(U.el('div', 'lp2' + (e.isPlayer ? ' me' : '') + (e.human ? ' human' : ''),
+          `<div class="lp2-emb">${emblem(div)}</div><div class="lp2-main"><b><span class="dot" style="background:${col}"></span>${U.esc(e.name)}</b>`
+          + `<span>${Ranked.divName(div)}</span></div><div class="lp2-mmr">${m}<small>MMR</small></div>${tag}`));
         Sfx.play('tick');
-      }, 120 + i * 70);
+      }, 120 + i * 60);
     });
-    const tEnd = 120 + list.length * 70;
+    const tEnd = 120 + list.length * 60;
     later(() => {
       $('lobby-status').textContent = `${list.length} players ready!`;
-      $('lobby-rounds').innerHTML = match.rounds.map((rd) => `<span class="rtag${rd.final ? ' final' : ''}">${rd.final ? '👑 ' : ''}${U.esc(rd.name)}</span>`).join('');
+      $('lobby-rounds').innerHTML = '<span class="rtag-label">Rounds:</span>' + match.rounds.map((rd) => `<span class="rtag${rd.final ? ' final' : ''}">${rd.final ? '👑 ' : ''}${U.esc(rd.name)}</span>`).join('');
+      if (onReady) {
+        void fill.offsetWidth;
+        fill.style.transition = 'width 3s linear';
+        fill.style.width = '100%';
+      }
     }, tEnd);
-    later(() => { $('lobby-status').textContent = onReady ? 'Starting…' : 'Waiting for the host…'; }, tEnd + 900);
-    if (onReady) later(() => { hideAll(); onReady(); }, tEnd + 1500);
+    later(() => { $('lobby-status').textContent = onReady ? 'Starting…' : 'Waiting for the host…'; }, tEnd + 2400);
+    if (onReady) later(() => { hideAll(); onReady(); }, tEnd + 3000);
   }
 
   // ---------------- in round ----------------
@@ -441,6 +486,8 @@ const UI = (() => {
     } else {
       $('round-intro').classList.add('hidden');
       $('hud-spec').classList.add('hidden');
+      api.sbOpen = false;
+      scoreboard(null);
     }
   }
   function roundIntro(o) {
@@ -484,6 +531,19 @@ const UI = (() => {
     if (h.spectate) { spec.classList.remove('hidden'); $('hud-spec-name').textContent = h.spectate; }
     else spec.classList.add('hidden');
   }
+  // hold Tab in a round: every player with their rank and MMR
+  let sbKey = '';
+  function scoreboard(rows, cfg) {
+    const el = $('scoreboard');
+    if (!rows) { el.classList.add('hidden'); sbKey = ''; return; }
+    el.classList.remove('hidden');
+    $('sb-title').textContent = `Players · ${rows.length}` + (cfg && cfg.name ? ' · ' + cfg.name : '');
+    const html = rows.map((x) => `<div class="sb-row${x.you ? ' you' : ''}${x.status === 'Out' ? ' out' : ''}"><b>${x.pos}</b>`
+      + `<span class="nm">${U.esc(x.name)}${x.you ? ' (you)' : ''}${x.human && !x.you ? ' <span class="friend-tag">friend</span>' : ''}</span>`
+      + `<span class="sb-rank">${emblem(x.unranked ? -1 : Ranked.mmrToDiv(x.mmr))}${x.unranked ? 'Unranked' : Ranked.divName(Ranked.mmrToDiv(x.mmr))}</span>`
+      + `<span class="sb-mmr">${x.mmr}</span><span class="sb-st st-${x.status.toLowerCase()}">${x.status}</span></div>`).join('');
+    if (html !== sbKey) { $('sb-list').innerHTML = html; sbKey = html; }
+  }
   function consumeNextSpectate() { const v = !!api.nextSpec; api.nextSpec = false; return v; }
   function pauseScreen(on) {
     if (on) {
@@ -506,7 +566,7 @@ const UI = (() => {
     const youQ = me && result.qualified.has(me.id);
     const wasIn = me && result.order.indexOf(me.id) >= 0;
     if (youQ || !match.mode || match.mode !== 'party') {
-      msg.textContent = '🎉 You qualified! ' + match.alive.length + ' Wobblers go through.';
+      msg.textContent = '🎉 You qualified! ' + match.alive.length + ' beans go through.';
       msg.className = 'between-msg good';
     } else {
       const pl = me && match.places && match.places.get(me.id);
@@ -522,7 +582,8 @@ const UI = (() => {
       const e = byId.get(id);
       const col = '#' + e.look.color.toString(16).padStart(6, '0');
       const tag = e.human && !e.isPlayer ? '<span class="friend-tag">friend</span>' : '';
-      grid.appendChild(U.el('div', 'lp' + (e.isPlayer ? ' me' : '') + (e.human ? ' human' : ''), `<b>${i + 1}</b><span class="dot" style="background:${col}"></span><span class="nm">${U.esc(e.name)}</span>${tag}`));
+      const mm = Math.round(e.isPlayer ? Ranked.state.mmr : e.rating);
+      grid.appendChild(U.el('div', 'lp' + (e.isPlayer ? ' me' : '') + (e.human ? ' human' : ''), `<b>${i + 1}</b><span class="dot" style="background:${col}"></span><span class="nm">${U.esc(e.name)}</span>${tag}<span class="lp-mmr">${mm}</span>`));
     });
     const nx = match.current;
     const kind = nx.type === 'race' ? 'Race' : 'Survival';
@@ -579,6 +640,7 @@ const UI = (() => {
     $('res-menu').textContent = 'Main menu';
     $('res-again').onclick = () => { Sfx.play('click'); onAgain(); };
     $('res-menu').onclick = () => { Sfx.play('click'); onMenu(); };
+    lobbyTable(sum);
     if (sum.mode !== 'ranked') {
       box.className = 'res-rank casual';
       const S = Ranked.state;
@@ -597,30 +659,46 @@ const UI = (() => {
       <div class="rp-bar"><div class="rp-fill" id="res-fill"></div></div>
       <div class="res-rp-text" id="res-rp-text"></div>
       <ul class="res-lines" id="res-lines"></ul>
-      ${after.div >= Ranked.MASTERS ? `<div class="res-mpos">Masters ladder: ${before.mpos ? '#' + before.mpos : 'new'} → <b>#${after.mpos}</b></div>` : ''}
-      <div class="res-mmr">Skill rating ${Math.round(R.before.mmr)} → ${Math.round(Ranked.state.mmr)} (${R.mmrDelta >= 0 ? '+' : ''}${R.mmrDelta})</div></div>`;
+      ${after.div >= Ranked.MASTERS ? `<div class="res-mpos">Masters ladder: ${before.mpos ? '#' + before.mpos : 'new'} → <b>#${after.mpos}</b></div>` : ''}</div>`;
     const fill = $('res-fill'), txt = $('res-rp-text');
-    const champ = (d) => d >= Ranked.MASTERS;
-    const setBar = (div, rp) => {
-      fill.style.width = (champ(div) ? 100 : U.clamp(rp, 0, 100)) + '%';
-      txt.textContent = champ(div) ? Math.round(rp) + ' RP' : Math.round(rp) + ' / 100 RP';
+    let shownDiv = before.div;
+    // the bar shows how far through the division your MMR is
+    const setBar = (mmr) => {
+      const div = Ranked.mmrToDiv(mmr);
+      fill.style.width = Math.round(Ranked.divProgress(mmr) * 100) + '%';
+      txt.textContent = div >= Ranked.MASTERS ? `${Math.round(mmr)} MMR`
+        : `${Math.round(mmr)} MMR · ${Ranked.divMMR(div + 1) - Math.round(mmr)} to ${Ranked.divName(div + 1)}`;
+      if (div !== shownDiv) {
+        const up = div > shownDiv;
+        shownDiv = div;
+        Sfx.play(up ? 'promote' : 'demote');
+        swap(div, up ? (div >= Ranked.MASTERS ? '🏆 MASTERS!' : '⬆ PROMOTED!') : '⬇ Demoted', up ? 'up' : 'down');
+      }
     };
-    setBar(before.div, before.rp);
+    setBar(before.mmr);
+    const rows = [
+      ['Your place', U.ordinal(sum.place)],
+      ['Expected place (from everyone\'s MMR)', '~' + U.ordinal(R.expectedPlace)],
+      ['Players you beat', String(R.beat)],
+      ['Players who beat you', String(R.lostTo)],
+      ['Lobby average', R.avgOpp + ' MMR'],
+    ];
+    const d = R.mmrDelta;
     const lines = $('res-lines');
     let i = 0;
     const addLine = () => {
-      if (i < R.lines.length) {
-        const l = R.lines[i++];
-        lines.appendChild(U.el('li', '', `<span>${U.esc(l.label)}</span><span class="v ${l.v >= 0 ? 'up' : 'down'}">${l.v >= 0 ? '+' : ''}${l.v}</span>`));
+      if (i < rows.length) {
+        const l = rows[i++];
+        lines.appendChild(U.el('li', '', `<span>${U.esc(l[0])}</span><span class="v">${U.esc(l[1])}</span>`));
         Sfx.play('tick');
-        later(addLine, 320);
+        later(addLine, 280);
         return;
       }
-      lines.appendChild(U.el('li', 'total', `<span>Total</span><span class="v ${R.rpDelta >= 0 ? 'up' : 'down'}">${R.rpDelta >= 0 ? '+' : ''}${R.rpDelta} RP</span>`));
+      lines.appendChild(U.el('li', 'total', `<span>MMR change</span><span class="v ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : ''}${d} MMR</span>`));
       const big = $('res-big');
-      big.textContent = (R.rpDelta >= 0 ? '+' : '') + R.rpDelta + ' RP';
-      big.className = 'res-big ' + (R.rpDelta >= 0 ? 'up' : 'down');
-      later(animateBar, 400);
+      big.textContent = (d >= 0 ? '+' : '') + d + ' MMR';
+      big.className = 'res-big ' + (d >= 0 ? 'up' : 'down');
+      later(() => tween(before.mmr, after.mmr, 900, setBar, () => showUnlocks(sum.unlocks, 200)), 350);
     };
     const swap = (div, txtLabel, cls) => {
       const em = $('res-emb');
@@ -632,31 +710,6 @@ const UI = (() => {
       big.className = 'res-big ' + cls;
       box.classList.remove('flash-up'); void box.offsetWidth; box.classList.add('flash-up');
     };
-    const animateBar = () => {
-      if (R.promoted) {
-        if (champ(before.div)) { tween(before.rp, after.rp, 700, (v) => setBar(before.div, v)); return; }
-        tween(before.rp, 100, 600, (v) => setBar(before.div, v), () => {
-          Sfx.play('promote');
-          swap(after.div, after.div >= Ranked.MASTERS ? '🏆 MASTERS!' : '⬆ PROMOTED!', 'up');
-          setBar(after.div, 0);
-          later(() => tween(0, after.rp, 700, (v) => setBar(after.div, v), () => showUnlocks(sum.unlocks, 200)), 500);
-        });
-        return;
-      }
-      if (R.demoted) {
-        tween(before.rp, 0, 600, (v) => setBar(before.div, v), () => {
-          Sfx.play('demote');
-          swap(after.div, '⬇ Demoted', 'down');
-          setBar(after.div, after.rp);
-          showUnlocks(sum.unlocks, 300);
-        });
-        return;
-      }
-      tween(before.rp, after.rp, 700, (v) => setBar(after.div, v), () => {
-        if (R.shieldUsed) toast('🛡️ Your demotion shield saved you!');
-        showUnlocks(sum.unlocks, 200);
-      });
-    };
     later(addLine, 500);
   }
 
@@ -665,14 +718,14 @@ const UI = (() => {
     const n = R.placementIndex;
     let dots = '';
     for (let k = 0; k < Ranked.PLACEMENTS; k++) dots += `<i class="${k < n ? 'on' : ''}"></i>`;
+    const d = R.mmrDelta;
     box.innerHTML = `<div><div class="res-emb" id="res-emb">${emblem(-1)}</div></div>
       <div><div class="res-rname" id="res-rname">Placement match ${n} / ${Ranked.PLACEMENTS}</div>
       <div class="dots">${dots}</div>
-      <div class="res-big" id="res-big"></div>
-      <div class="muted">Your placements so far: ${S.placementPlaces.map((p) => U.ordinal(p)).join(', ')}</div>
-      <div class="res-mmr">Skill rating ${Math.round(R.before.mmr)} → ${Math.round(S.mmr)} (${R.mmrDelta >= 0 ? '+' : ''}${R.mmrDelta})</div></div>`;
+      <div class="res-big ${d >= 0 ? 'up' : 'down'}" id="res-big">${d >= 0 ? '+' : ''}${d} MMR</div>
+      <div class="res-rp-text">${Math.round(R.before.mmr)} → ${Math.round(S.mmr)} MMR · expected ~${U.ordinal(R.expectedPlace)}, you came ${U.ordinal(sum.place)}</div>
+      <div class="muted small">Placement matches move your MMR a lot. Your placements so far: ${S.placementPlaces.map((p) => U.ordinal(p)).join(', ')}</div></div>`;
     if (R.placed) {
-      $('res-big').textContent = 'Calculating your rank…';
       later(() => {
         Sfx.play('promote');
         const em = $('res-emb');
@@ -685,10 +738,20 @@ const UI = (() => {
         box.classList.add('flash-up');
         showUnlocks(sum.unlocks, 400);
       }, 1500);
-    } else {
-      $('res-big').textContent = `${Ranked.PLACEMENTS - n} more to go`;
-      showUnlocks(sum.unlocks, 300);
-    }
+    } else showUnlocks(sum.unlocks, 300);
+  }
+
+  // every player in the match with their MMR
+  function lobbyTable(sum) {
+    const el = $('res-lobby');
+    if (!sum.lobby || !sum.lobby.length) { el.innerHTML = ''; return; }
+    const list = sum.lobby.slice().sort((a, b) => (a.place || 0) - (b.place || 0) || b.mmr - a.mmr);
+    const avg = Math.round(list.reduce((t, x) => t + x.mmr, 0) / list.length);
+    const rows = list.map((x) => `<div class="rl-row${x.you ? ' you' : ''}"><b>${x.place ? (x.place === 1 ? '👑' : U.ordinal(x.place)) : 'In'}</b>`
+      + `<span class="nm">${U.esc(x.name)}${x.you ? ' (you)' : ''}${x.human && !x.you ? ' <span class="friend-tag">friend</span>' : ''}</span>`
+      + `<span class="rl-mmr">${emblem(x.unranked ? -1 : Ranked.mmrToDiv(x.mmr))}${x.mmr}</span></div>`).join('');
+    el.innerHTML = `<div class="rl-head">Everyone in this match · average ${avg} MMR</div><div class="rl-grid">${rows}</div>`
+      + '<div class="muted small">"In" = still in the match when it ended for you.</div>';
   }
 
   function showUnlocks(list, delay) {
@@ -714,12 +777,13 @@ const UI = (() => {
     const box = $('res-rank');
     box.className = 'res-rank casual';
     const rows = (sum.standings || []).map((x) => `<div class="ps-row${x.you ? ' you' : ''}"><b>${x.place ? (x.place === 1 ? '👑' : U.ordinal(x.place)) : '–'}</b>`
-      + `<span>${U.esc(x.name)}${x.you ? ' (you)' : ''}${x.left ? ' <i>left</i>' : ''}</span></div>`).join('');
+      + `<span>${U.esc(x.name)}${x.you ? ' (you)' : ''}${x.left ? ' <i>left</i>' : ''}</span>${Number.isFinite(x.mmr) ? `<span class="rl-mmr">${x.mmr} MMR</span>` : ''}</div>`).join('');
     const winnerIsBot = sum.winner && !(sum.standings || []).some((x) => x.place === 1);
     box.innerHTML = `<b>Party results</b><div class="party-standings">${rows}</div>`
       + (winnerIsBot ? `<div class="muted">👑 The crown went to the bot ${U.esc(sum.winner)}</div>` : '')
       + '<div class="muted small">Party matches count toward crowns and unlocks, not your rank.</div>';
     $('res-unlocks').innerHTML = '';
+    $('res-lobby').innerHTML = '';
     showUnlocks(sum.unlocks, 300);
     $('res-again').textContent = 'Back to party';
     $('res-menu').textContent = 'Main menu';
@@ -801,6 +865,6 @@ const UI = (() => {
 
   return Object.assign(api, {
     init, show, hideAll, refreshMenu, emblem, rankCard, bannerHTML, lobby, roundUI, roundIntro, roundIntroHide, countdown, banner, toast, hud,
-    consumeNextSpectate, pauseScreen, between, results, setFps, clearTimers, openParty, partyUpdate, partyResults,
+    consumeNextSpectate, scoreboard, pauseScreen, between, results, setFps, clearTimers, openParty, partyUpdate, partyResults,
   });
 })();
