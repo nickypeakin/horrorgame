@@ -10,15 +10,32 @@ const Game = {
     if (U.store.get('settings', null) === null && (('ontouchstart' in window) || (navigator.hardwareConcurrency || 4) <= 2)) this.settings.quality = 0;
     Ranked.load();
     this.loadProfile();
-    try {
-      this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: this.settings.quality >= 1, powerPreference: 'high-performance' });
-    } catch (e) {
-      document.body.innerHTML = '<div style="padding:40px;font-family:sans-serif;font-size:20px">Sorry, this browser could not start WebGL, which the game needs to draw 3D graphics.</div>';
-      return;
+    // WebGL 3D when the browser allows it; otherwise the game's own 3D renderer on the plain 2D canvas
+    this.soft = !!this.settings.noWebgl || params.has('nowebgl') || !Soft3D.webglWorks();
+    if (!this.soft) {
+      try {
+        this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: this.settings.quality >= 1, powerPreference: 'high-performance' });
+      } catch (e) {
+        this.soft = true;
+        this.renderer = null;
+        // a canvas that already tried WebGL can't be drawn on another way, so swap in a fresh one
+        const fresh = this.canvas.cloneNode(false);
+        this.canvas.replaceWith(fresh);
+        this.canvas = fresh;
+      }
     }
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.applyQuality();
+    if (this.soft) {
+      this.sr = new Soft3D.Renderer(this.canvas);
+      if (!this.sr.ok) {
+        document.body.innerHTML = '<div style="padding:40px;font-family:sans-serif;font-size:20px">Sorry, this browser could not draw the game.</div>';
+        return;
+      }
+      document.body.classList.add('soft3d');
+    } else {
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    }
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1400);
+    this.applyQuality();
     Gfx.initTextures();
     Sfx.setVolume(this.settings.sfx, this.settings.music);
     this.menu = new MenuScene.MenuScene(this);
@@ -87,8 +104,13 @@ const Game = {
     U.store.set('settings', this.settings);
     if (k === 'music' || k === 'sfx') Sfx.setVolume(this.settings.sfx, this.settings.music);
     if (k === 'quality' && !this.round) this.applyQuality();
+    if (k === 'noWebgl') {
+      UI.toast('Switching graphics… reloading');
+      setTimeout(() => location.reload(), 700);
+    }
   },
   applyQuality() {
+    if (this.soft) { this.sr.setQuality(this.settings.quality); this.resize(); return; }
     const q = this.settings.quality;
     const dpr = window.devicePixelRatio || 1;
     this.renderer.setPixelRatio(Math.min(dpr, q >= 2 ? 2 : q === 1 ? 1.5 : 1) * (q === 0 && dpr <= 1 ? 0.85 : 1));
@@ -96,6 +118,15 @@ const Game = {
     this.resize();
   },
   resize() {
+    if (this.soft && this.sr && this.camera) {
+      this.width = window.innerWidth;
+      this.height = window.innerHeight;
+      this.sr.resize(this.width, this.height);
+      this.camera.aspect = this.width / this.height;
+      this.camera.fov = this.camera.aspect < 0.8 ? 75 : 62;
+      this.camera.updateProjectionMatrix();
+      return;
+    }
     if (!this.renderer || !this.camera) return;
     this.width = window.innerWidth;
     this.height = window.innerHeight;
@@ -303,6 +334,10 @@ const Game = {
     if (this.round && this.round.byId) this.round.dropHuman(e.id);
   },
 
+  draw(scene) {
+    if (this.soft) this.sr.render(scene, this.camera);
+    else this.renderer.render(scene, this.camera);
+  },
   loop(now) {
     requestAnimationFrame((t) => this.loop(t));
     this.tick(now, true);
@@ -321,11 +356,11 @@ const Game = {
       }
       this.round.frame(dt);
       // the round may have ended (and been disposed) during frame()
-      if (this.round) { if (draw) this.renderer.render(this.round.scene, this.camera); }
-      else { this.menu.update(dt); if (draw) this.renderer.render(this.menu.scene, this.camera); }
+      if (this.round) { if (draw) this.draw(this.round.scene); }
+      else { this.menu.update(dt); if (draw) this.draw(this.menu.scene); }
     } else {
       this.menu.update(dt);
-      if (draw) this.renderer.render(this.menu.scene, this.camera);
+      if (draw) this.draw(this.menu.scene);
     }
     if (!draw && !this.noRender) return;
     Input.clearHits();

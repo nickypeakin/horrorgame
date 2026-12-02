@@ -8,6 +8,7 @@ const MenuScene = (() => {
       this.game = game;
       const pal = Gfx.PALETTES[0];
       this.scene = new THREE.Scene();
+      this.scene.userData.pal = pal;
       this.scene.fog = new THREE.Fog(pal.fog, 40, 200);
       this.scene.add(new THREE.HemisphereLight(0xffffff, 0x9d8cc0, 0.8));
       const sun = new THREE.DirectionalLight(0xffffff, 0.7);

@@ -24,6 +24,7 @@ const Round = (() => {
       const pal = cfg.pal || this.rng.pick(Gfx.PALETTES);
       this.pal = pal;
       this.scene = new THREE.Scene();
+      this.scene.userData.pal = pal;
       this.scene.fog = new THREE.Fog(pal.fog, 80, 300);
       this.setupLights();
       this.arena = Arenas.create(cfg.type, this.scene, {

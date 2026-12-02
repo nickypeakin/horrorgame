@@ -308,11 +308,16 @@ const Wobbler = (() => {
     hat.position.y += 1.33;
     hat.position.z -= 0.06;
     squash.add(hat);
-    return {
+    const model = {
       root, pose, inner, squash, body, face, feet, legs, arms, hat,
       spin: hat.getObjectByName('spin') || null, bob: hat.getObjectByName('bob') || null,
       phase: Math.random() * 6, sq: 1, sqv: 0, lean: 0, wob: 0,
     };
+    // for the no-WebGL renderer, which draws beans its own way
+    root.userData.bean = true;
+    root.userData.look = { color, hat: cos.hat || 'none', eyes: cos.eyes || 'round' };
+    root.userData.model = model;
+    return model;
   }
 
   // Drive the visual parts from a physics body.

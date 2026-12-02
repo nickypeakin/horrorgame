@@ -162,6 +162,7 @@ const UI = (() => {
     bind('set-invert', 'invertY', Boolean, 'checked');
     bind('set-quality', 'quality', Number);
     bind('set-fps', 'showFps', Boolean, 'checked');
+    $('set-nowebgl').addEventListener('change', () => game.setSetting('noWebgl', $('set-nowebgl').checked));
     bind('set-tags', 'nameTags', Boolean, 'checked');
     $('reset-ranked').addEventListener('click', () => {
       confirmBox('Reset ranked?', 'This wipes your rank, skill rating, stats and match history. Your name and style stay.', () => {
@@ -393,6 +394,9 @@ const UI = (() => {
     $('set-invert').checked = !!S.invertY;
     $('set-quality').value = String(S.quality);
     $('set-fps').checked = !!S.showFps;
+    $('set-nowebgl').checked = !!game.soft;
+    // if WebGL isn't there at all, this mode is the only option
+    $('set-nowebgl').disabled = game.soft && !S.noWebgl;
     $('set-tags').checked = S.nameTags !== false;
     $('reset-ranked').parentElement.style.display = backTarget === 'pause' ? 'none' : '';
     show('settings');

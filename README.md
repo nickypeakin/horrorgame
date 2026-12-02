@@ -105,6 +105,12 @@ Ranked runs on **MMR** (matchmaking rating, Elo-style). Everyone has one, and yo
 
 On a touchscreen there's a joystick on the left, drag on the right to look, and Jump and Dive buttons.
 
+## 3D without WebGL
+
+The game normally draws with WebGL, the browser's built-in 3D graphics. If a browser can't use WebGL (it's switched off, blocked, or the computer doesn't support it), the game switches by itself to its own 3D renderer, which draws the same 3D world with the browser's ordinary 2D canvas: same camera, mouse look, courses and beans, with flat-shaded shapes instead of textures and shadows. It's slower, so the **Graphics** setting also controls its resolution (Low draws at 60%, Medium 80%, High full size).
+
+You can also turn it on yourself: **Settings → 3D without WebGL** (the game reloads), or open the game with `?nowebgl` at the end of the address.
+
 ## Settings
 
 Music and sound volume, camera speed, invert camera, graphics quality (Low turns off shadows and lowers resolution for slow computers), FPS counter, and resetting ranked progress.
@@ -124,6 +130,7 @@ Music and sound volume, camera speed, invert camera, graphics quality (Low turns
 | `js/bots.js` | Bot brains for races, tiles and the spinner |
 | `js/character.js`, `js/cosmetics.js` | The beans; their hats, eyes, colours, ranked cards, banners and titles |
 | `js/gfx.js`, `js/menu.js` | Materials, generated textures, sky and scenery, the menu scene |
+| `js/soft3d.js` | The 3D renderer used when WebGL isn't available (draws with the 2D canvas) |
 | `js/ui.js` | Menus, rank emblems, cards and banners, the lobby, scoreboard, results and MMR animations |
 | `js/audio.js`, `js/input.js` | Generated sound effects and music; keyboard, mouse and touch |
 | `js/lib/three.min.js` | [three.js](https://threejs.org) r149 (MIT licence) |
