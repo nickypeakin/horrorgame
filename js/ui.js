@@ -162,7 +162,7 @@ const UI = (() => {
     bind('set-invert', 'invertY', Boolean, 'checked');
     bind('set-quality', 'quality', Number);
     bind('set-fps', 'showFps', Boolean, 'checked');
-    $('set-nowebgl').addEventListener('change', () => game.setSetting('noWebgl', $('set-nowebgl').checked));
+    $('set-webgl').addEventListener('change', () => game.setSetting('useWebgl', $('set-webgl').checked));
     bind('set-tags', 'nameTags', Boolean, 'checked');
     $('reset-ranked').addEventListener('click', () => {
       confirmBox('Reset ranked?', 'This wipes your rank, skill rating, stats and match history. Your name and style stay.', () => {
@@ -237,7 +237,8 @@ const UI = (() => {
     $('menu-rp-fill').style.width = Math.round(r.frac * 100) + '%';
     const S = Ranked.state;
     $('menu-stats').innerHTML = `<div class="stat-chip">👑 ${S.all.crowns}</div><div class="stat-chip">🎮 ${S.all.matches} played</div>`
-      + (S.placementsLeft === 0 ? `<div class="stat-chip">Peak: ${Ranked.divName(S.peakDiv)}</div>` : '');
+      + (S.placementsLeft === 0 ? `<div class="stat-chip">Peak: ${Ranked.divName(S.peakDiv)}</div>` : '')
+      + `<div class="stat-chip ver-chip" title="Game version and graphics mode">v${GAME_VERSION} · ${game.graphicsName()}</div>`;
     $('menu-banner').innerHTML = bannerHTML(game.bannerInfo());
     const O = Online.state;
     $('menu-party-sub').textContent = O.role ? `In party ${O.code} · ${O.members.length} player${O.members.length === 1 ? '' : 's'}` : 'Host or join an online party';
@@ -394,9 +395,12 @@ const UI = (() => {
     $('set-invert').checked = !!S.invertY;
     $('set-quality').value = String(S.quality);
     $('set-fps').checked = !!S.showFps;
-    $('set-nowebgl').checked = !!game.soft;
-    // if WebGL isn't there at all, this mode is the only option
-    $('set-nowebgl').disabled = game.soft && !S.noWebgl;
+    const glOk = Soft3D.webglWorks();
+    $('set-webgl').checked = !game.soft;
+    $('set-version').textContent = `Version ${GAME_VERSION} (${GAME_DATE}) · Graphics: ${game.graphicsName()}`
+      + (!glOk ? ' (WebGL is not available in this browser)' : '');
+    // WebGL can only be switched on if this browser has it
+    $('set-webgl').disabled = !glOk;
     $('set-tags').checked = S.nameTags !== false;
     $('reset-ranked').parentElement.style.display = backTarget === 'pause' ? 'none' : '';
     show('settings');
@@ -861,6 +865,18 @@ const UI = (() => {
       : (O.inMatch ? 'A match is going on. You will play in the next one.' : 'Waiting for the host to start the match…');
   }
 
+  // a newer version is on the website
+  function showUpdate(v) {
+    const bar = $('update-bar');
+    $('update-text').textContent = `Version ${v} is out (you have ${GAME_VERSION})`;
+    bar.classList.remove('hidden');
+    $('update-btn').onclick = () => {
+      const q = new URLSearchParams(location.search);
+      q.set('v', v);
+      location.replace(location.pathname + '?' + q.toString());
+    };
+  }
+
   function setFps(text) {
     const el = $('fps');
     el.classList.toggle('hidden', !game.settings.showFps);
@@ -869,6 +885,6 @@ const UI = (() => {
 
   return Object.assign(api, {
     init, show, hideAll, refreshMenu, emblem, rankCard, bannerHTML, lobby, roundUI, roundIntro, roundIntroHide, countdown, banner, toast, hud,
-    consumeNextSpectate, scoreboard, pauseScreen, between, results, setFps, clearTimers, openParty, partyUpdate, partyResults,
+    consumeNextSpectate, scoreboard, pauseScreen, showUpdate, between, results, setFps, clearTimers, openParty, partyUpdate, partyResults,
   });
 })();

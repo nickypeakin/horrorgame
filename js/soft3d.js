@@ -512,6 +512,9 @@ const Soft3D = (() => {
             g.beginPath(); g.moveTo(a.A.x, a.A.y); g.lineTo(a.B.x, a.B.y);
             g.lineCap = 'round'; g.strokeStyle = '#2a1d4a'; g.lineWidth = u * 0.2; g.stroke();
             g.strokeStyle = bodyCol; g.lineWidth = u * 0.14; g.stroke();
+            // little round hand
+            g.beginPath(); g.arc(a.B.x, a.B.y, u * 0.1, 0, Math.PI * 2);
+            g.fillStyle = bodyCol; g.fill(); g.lineWidth = Math.max(1, u * 0.03); g.strokeStyle = '#2a1d4a'; g.stroke();
           };
           for (const a of arms) if (a.B.z > d) drawArm(a);
           for (const f of feet) {
@@ -524,6 +527,15 @@ const Soft3D = (() => {
           g.beginPath(); g.ellipse(cx, cy, rx, ry, ang, 0, Math.PI * 2);
           g.fillStyle = gr; g.fill();
           g.lineWidth = Math.max(1, u * 0.035); g.strokeStyle = '#2a1d4a'; g.stroke();
+          // glossy jelly highlight
+          g.save(); g.translate(cx, cy); g.rotate(ang);
+          g.globalAlpha = 0.6;
+          g.beginPath(); g.ellipse(-rx * 0.38, -ry * 0.42, rx * 0.22, ry * 0.13, -0.5, 0, Math.PI * 2);
+          g.fillStyle = '#ffffff'; g.fill();
+          g.globalAlpha = 0.35;
+          g.beginPath(); g.ellipse(-rx * 0.52, -ry * 0.12, rx * 0.07, ry * 0.07, 0, 0, Math.PI * 2); g.fill();
+          g.globalAlpha = 1;
+          g.restore();
           if (showFace) {
             g.globalAlpha = 0.55;
             g.beginPath(); g.ellipse(belly.x, belly.y, rx * 0.55, ry * 0.36, ang, 0, Math.PI * 2);

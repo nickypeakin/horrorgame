@@ -105,15 +105,23 @@ Ranked runs on **MMR** (matchmaking rating, Elo-style). Everyone has one, and yo
 
 On a touchscreen there's a joystick on the left, drag on the right to look, and Jump and Dive buttons.
 
-## 3D without WebGL
+## 3D without WebGL (the default)
 
-The game normally draws with WebGL, the browser's built-in 3D graphics. If a browser can't use WebGL (it's switched off, blocked, or the computer doesn't support it), the game switches by itself to its own 3D renderer, which draws the same 3D world with the browser's ordinary 2D canvas: same camera, mouse look, courses and beans, with flat-shaded shapes instead of textures and shadows. It's slower, so the **Graphics** setting also controls its resolution (Low draws at 60%, Medium 80%, High full size).
+By default the game draws with its own 3D renderer, which uses the browser's ordinary 2D canvas instead of WebGL (the browser's built-in 3D graphics). It's the same 3D world: same camera, mouse look, courses and beans, with flat-shaded shapes instead of textures and shadows. The **Graphics** setting controls its resolution (Low draws at 60%, Medium 80%, High full size).
 
-You can also turn it on yourself: **Settings → 3D without WebGL** (the game reloads), or open the game with `?nowebgl` at the end of the address.
+To use WebGL instead (sharper, with shadows), tick **Settings → Use WebGL 3D** (the game reloads), or open the game with `?webgl` at the end of the address. If WebGL turns out not to work (it's switched off, blocked, or doesn't draw), the game goes back to 3D without WebGL by itself. `?nowebgl` always forces 3D without WebGL.
+
+## Which version am I playing?
+
+- The main menu shows the version and graphics mode in the top-right corner, for example **v1.7 · 3D without WebGL**. Settings shows it too, with the release date.
+- The loading screen shows the version while the game starts. If a file fails to load or the game hits an error while starting, the loading screen says what went wrong instead of staying blank.
+- The game checks for a newer version when it starts and every 5 minutes on the menu. If there is one, a bar appears at the bottom: **Update now** reloads the newest version (it skips the browser's saved copy).
+
+When making a new version, change the number in `js/version.js`, `version.json` and the `?v=` on every script and stylesheet in `index.html`.
 
 ## Settings
 
-Music and sound volume, camera speed, invert camera, graphics quality (Low turns off shadows and lowers resolution for slow computers), FPS counter, and resetting ranked progress.
+Music and sound volume, camera speed, invert camera, graphics quality (Low turns off shadows and lowers resolution for slow computers), Use WebGL 3D, FPS counter, the version, and resetting ranked progress.
 
 ## Files
 
@@ -130,7 +138,8 @@ Music and sound volume, camera speed, invert camera, graphics quality (Low turns
 | `js/bots.js` | Bot brains for races, tiles and the spinner |
 | `js/character.js`, `js/cosmetics.js` | The beans; their hats, eyes, colours, ranked cards, banners and titles |
 | `js/gfx.js`, `js/menu.js` | Materials, generated textures, sky and scenery, the menu scene |
-| `js/soft3d.js` | The 3D renderer used when WebGL isn't available (draws with the 2D canvas) |
+| `js/soft3d.js` | The default 3D renderer (draws with the 2D canvas, no WebGL) |
+| `js/version.js`, `version.json` | The game version and the file used to check for a newer one |
 | `js/ui.js` | Menus, rank emblems, cards and banners, the lobby, scoreboard, results and MMR animations |
 | `js/audio.js`, `js/input.js` | Generated sound effects and music; keyboard, mouse and touch |
 | `js/lib/three.min.js` | [three.js](https://threejs.org) r149 (MIT licence) |

@@ -11,12 +11,18 @@ const Game = {
     Ranked.load();
     this.loadProfile();
     // WebGL 3D when the browser allows it; otherwise the game's own 3D renderer on the plain 2D canvas
-    this.soft = !!this.settings.noWebgl || params.has('nowebgl') || !Soft3D.webglWorks();
+    // 3D without WebGL is the default; WebGL is an option in Settings (or ?webgl)
+    const wantWebgl = (!!this.settings.useWebgl || params.has('webgl')) && !params.has('nowebgl');
+    this.soft = !wantWebgl || !Soft3D.webglWorks();
     if (!this.soft) {
       try {
         this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: this.settings.quality >= 1, powerPreference: 'high-performance' });
+        // WebGL can start but still not draw; test-draw one pixel to be sure
+        if (!this.webglDraws(this.renderer)) throw new Error('WebGL does not draw');
       } catch (e) {
         this.soft = true;
+        this.softReason = e && e.message;
+        if (this.renderer) { try { this.renderer.dispose(); } catch (err) { /* ignore */ } }
         this.renderer = null;
         // a canvas that already tried WebGL can't be drawn on another way, so swap in a fresh one
         const fresh = this.canvas.cloneNode(false);
@@ -33,6 +39,18 @@ const Game = {
       document.body.classList.add('soft3d');
     } else {
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      // if WebGL stops working mid-game, reload in the no-WebGL mode
+      this.canvas.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+        if (this.contextLostOnce) return;
+        this.contextLostOnce = true;
+        UI.toast('3D graphics stopped working: switching to 3D without WebGL…');
+        setTimeout(() => {
+          const q = new URLSearchParams(location.search);
+          q.set('nowebgl', '1');
+          location.replace(location.pathname + '?' + q.toString());
+        }, 1500);
+      });
     }
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1400);
     this.applyQuality();
@@ -70,11 +88,39 @@ const Game = {
     this.last = performance.now();
     this.fpsN = 0; this.fpsT = 0;
     requestAnimationFrame((t) => this.loop(t));
+    // the game is up: remove the loading screen, check for a newer version now and then
+    const boot = document.getElementById('boot');
+    if (boot) boot.remove();
+    this.checkUpdate();
+    setInterval(() => { if (!this.round) this.checkUpdate(); }, 5 * 60 * 1000);
     const start = params.get('start');
     if (start) setTimeout(() => this.startMatch(start.split('-')[0], { type: start.split('-')[1] || 'race' }), 300);
     const join = params.get('join');
     if (join) setTimeout(() => { UI.openParty(join); Online.join(join); }, 300);
   },
+
+  // clear to a known colour and read it back: does WebGL really draw?
+  webglDraws(renderer) {
+    try {
+      const gl = renderer.getContext();
+      if (!gl || (gl.isContextLost && gl.isContextLost())) return false;
+      renderer.setClearColor(0x123456, 1);
+      renderer.clear();
+      const px = new Uint8Array(4);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      renderer.setClearColor(0x000000, 0);
+      return Math.abs(px[0] - 0x12) < 4 && Math.abs(px[1] - 0x34) < 4 && Math.abs(px[2] - 0x56) < 4;
+    } catch (e) { return false; }
+  },
+  // ask the website which version is newest (never from the browser's cache)
+  checkUpdate() {
+    if (location.protocol === 'file:' || typeof fetch !== 'function') return;
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((v) => { if (v && v.version && String(v.version) !== GAME_VERSION) UI.showUpdate(String(v.version)); })
+      .catch(() => {});
+  },
+  graphicsName() { return this.soft ? '3D without WebGL' : 'WebGL 3D'; },
 
   loadProfile() {
     const basic = Cosmetics.COLORS.filter((c) => !c.unlock);
@@ -104,7 +150,7 @@ const Game = {
     U.store.set('settings', this.settings);
     if (k === 'music' || k === 'sfx') Sfx.setVolume(this.settings.sfx, this.settings.music);
     if (k === 'quality' && !this.round) this.applyQuality();
-    if (k === 'noWebgl') {
+    if (k === 'useWebgl') {
       UI.toast('Switching graphics… reloading');
       setTimeout(() => location.reload(), 700);
     }
