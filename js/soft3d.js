@@ -129,6 +129,21 @@ const Soft3D = (() => {
   }
   const css = (c) => `rgb(${(c.r * 255) | 0},${(c.g * 255) | 0},${(c.b * 255) | 0})`;
   const hexCss = (n) => '#' + (n >>> 0).toString(16).padStart(6, '0').slice(-6);
+  const WHITE = new THREE.Color(1, 1, 1);
+  const shadeHex = (hex, k) => css(new THREE.Color(hex).multiplyScalar(k));
+  // the rings of the bean's body used to find its outline: [radius, height]
+  const BEAN_RINGS = Wobbler.PROFILE.filter((p, i) => i % 2 === 0 || i === Wobbler.PROFILE.length - 1);
+  // the outline around a set of screen points (monotone chain)
+  function convexHull(pts) {
+    const p = pts.slice().sort((a, b) => a.x - b.x || a.y - b.y);
+    if (p.length < 3) return p;
+    const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+    const lo = [], hi = [];
+    for (const q of p) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+    for (let i = p.length - 1; i >= 0; i--) { const q = p[i]; while (hi.length >= 2 && cross(hi[hi.length - 2], hi[hi.length - 1], q) <= 0) hi.pop(); hi.push(q); }
+    lo.pop(); hi.pop();
+    return lo.concat(hi);
+  }
 
   const HAT_COLORS = {
     beanie: '#ff5f6d', cone: '#ff8aa0', bow: '#ff4f9a', cap: '#3b7bff', propeller: '#ffd23f', horns: '#fff3d6',
@@ -453,142 +468,321 @@ const Soft3D = (() => {
     }
 
     // ---------- beans ----------
+    // A bean is drawn from its own 3D shape: rings of the body are projected and wrapped into a smooth
+    // outline, which is filled and shaded (round sides, darker low down, a glossy highlight). The face,
+    // belly and cheeks are painted on flat patches of the surface so they turn with the bean. No outlines.
     bean(root) {
       const m = root.userData.model, look = root.userData.look || {};
       if (!m) return;
-      const S = m.squash.matrixWorld;
+      const S = m.squash.matrixWorld, Se = S.elements;
       _v.set(0, 0.78, 0).applyMatrix4(S);
-      const d = this.visibleSphere(_v, 1.2 * Math.hypot(S.elements[4], S.elements[5], S.elements[6]));
-      if (d < 0) return;
+      const d = this.visibleSphere(_v, 1.2 * Math.hypot(Se[4], Se[5], Se[6]));
+      if (d < 1.6) return;
+      const beanY = _v.y;
+      const k = Math.hypot(Se[0], Se[1], Se[2]);
+      const u = this.f / d * k; // pixels per bean unit
+      if (u < 2.5) return;
       const P = (x, y, z) => {
         _v.set(x, y, z).applyMatrix4(S);
         this.toView(_v.x, _v.y, _v.z, _w);
         return { x: this.sx(_w), y: this.sy(_w), z: -_w.z };
       };
-      // does a direction on the bean (in its own space) face the camera?
-      const faces = (nx, ny, nz, at) => {
+      const bend = Wobbler.bendAt;
+      // the outline
+      const detail = u >= 12; // far-away beans skip the finer shading
+      const steps = u > 18 ? 14 : 8, pts = [];
+      for (const [r, y] of BEAN_RINGS) {
+        const z0 = bend(y);
+        if (r < 0.01) { pts.push(P(0, y, z0)); continue; }
+        for (let i = 0; i < steps; i++) {
+          const a = (i / steps) * Math.PI * 2;
+          pts.push(P(Math.cos(a) * r, y, Math.sin(a) * r + z0));
+        }
+      }
+      const hull = convexHull(pts);
+      if (hull.length < 3) return;
+      // the bean's own screen frame: x across, y down its length
+      const B = P(0, 0.16, bend(0.16)), T = P(0, 1.42, bend(1.42));
+      const ang = Math.atan2(T.x - B.x, B.y - T.y), ca = Math.cos(ang), sa = Math.sin(ang);
+      const cx = (T.x + B.x) / 2, cy = (T.y + B.y) / 2;
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (const p of hull) {
+        const dx = p.x - cx, dy = p.y - cy, lx = dx * ca + dy * sa, ly = -dx * sa + dy * ca;
+        if (lx < x0) x0 = lx; if (lx > x1) x1 = lx; if (ly < y0) y0 = ly; if (ly > y1) y1 = ly;
+      }
+      const W = x1 - x0, H = y1 - y0;
+      // a flat patch on the surface at (x, y, z) facing n: its centre and the screen size of one unit
+      // across (a, along the bean's x) and up (b); f = how much it faces the camera (below 0 = away)
+      const patch = (x, y, z, nx, ny, nz) => {
+        const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
+        let tx = nz, tz = -nx; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+        const bx = ny * tz, by = nz * tx - nx * tz, bz = -ny * tx;
+        const C = P(x, y, z), A = P(x + tx * 0.1, y, z + tz * 0.1), Bp = P(x + bx * 0.1, y + by * 0.1, z + bz * 0.1);
         _n.set(nx, ny, nz).transformDirection(S);
-        _v.set(at[0], at[1], at[2]).applyMatrix4(S);
-        _e1.copy(_v).sub(this.camPos);
-        return _n.dot(_e1) < -0.05;
+        _v.set(x, y, z).applyMatrix4(S);
+        _e1.copy(this.camPos).sub(_v).normalize();
+        return { x: C.x, y: C.y, ax: (A.x - C.x) * 10, ay: (A.y - C.y) * 10, bx: (Bp.x - C.x) * 10, by: (Bp.y - C.y) * 10, f: _n.dot(_e1) };
       };
-      const top = P(0, 1.38, -0.1), bot = P(0, 0.2, 0.02), mid = P(0, 0.78, 0);
-      const ry = Math.hypot(top.x - bot.x, top.y - bot.y) / 2 + this.f * 0.06 / d;
-      const rx = this.f * 0.48 * Math.hypot(S.elements[0], S.elements[1], S.elements[2]) / d;
-      if (rx < 0.8) return;
-      const ang = Math.atan2(top.x - bot.x, bot.y - top.y);
-      const cx = (top.x + bot.x) / 2, cy = (top.y + bot.y) / 2;
-      const col = new THREE.Color(look.color != null ? look.color : 0xff6fb5);
-      this.shadeColor(col, _n.set(0, 1, 0), d, true, _c);
-      const bodyCol = css(_c), darkCol = css(_c.clone().multiplyScalar(0.7)), lightCol = css(_c.clone().lerp(new THREE.Color(1, 1, 1), 0.45));
-      const footCol = css(new THREE.Color(look.color != null ? look.color : 0xff6fb5).multiplyScalar(0.6));
-      const feet = m.feet.map((f) => { _v.setFromMatrixPosition(f.matrixWorld); this.toView(_v.x, _v.y, _v.z, _w); return { x: this.sx(_w), y: this.sy(_w), z: -_w.z }; });
+      const fe = (q, ox, oy) => [q.x + q.ax * ox + q.bx * oy, q.y + q.ay * ox + q.by * oy];
+      const ellipseOn = (g, q, ox, oy, rx, ry, a0 = 0, a1 = Math.PI * 2, n = 18) => {
+        for (let i = 0; i <= n; i++) {
+          const t = a0 + (a1 - a0) * (i / n);
+          const [px, py] = fe(q, ox + Math.cos(t) * rx, oy + Math.sin(t) * ry);
+          if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+        }
+      };
+      // colours (faded into the fog with distance)
+      let fogT = 0;
+      if (this.fog && d > this.fog.near) fogT = Math.min(1, (d - this.fog.near) / (this.fog.far - this.fog.near));
+      const fogged = (c) => (fogT > 0 ? c.lerp(this.fogCol, fogT) : c);
+      const base = new THREE.Color(look.color != null ? look.color : 0xff6fb5);
+      const bodyCol = css(fogged(base.clone()));
+      const armCol = css(fogged(base.clone().multiplyScalar(0.9)));
+      const backCol = css(fogged(base.clone().multiplyScalar(0.7)));
+      const footCol = css(fogged(base.clone().multiplyScalar(0.58)));
+      const lb = fogged(base.clone().lerp(WHITE, 0.45));
+      const bellyRGB = `${(lb.r * 255) | 0},${(lb.g * 255) | 0},${(lb.b * 255) | 0}`;
+      const fc = (hex) => css(fogged(new THREE.Color(hex)));
+      const eyeW = fc(0xffffff), eyeB = fc(0x1b1b26), mouthC = fc(0x5a1f2e), cheekC = fc(0xff94b9);
+      const vis = 1 - fogT;
+      // limbs and face
+      const dc = P(0, 0.8, bend(0.8)).z;
       const arms = m.arms.map((a) => {
-        const arm = a.children[0];
-        const pa = new V().setFromMatrixPosition(a.matrixWorld), pb = new V().setFromMatrixPosition(arm.matrixWorld);
+        const pa = new V().setFromMatrixPosition(a.matrixWorld), pb = new V().setFromMatrixPosition(a.children[0].matrixWorld);
         pb.sub(pa).multiplyScalar(2).add(pa);
+        pa.lerp(pb, 0.2);
         this.toView(pa.x, pa.y, pa.z, _w); const A = { x: this.sx(_w), y: this.sy(_w), z: -_w.z };
-        this.toView(pb.x, pb.y, pb.z, _w); const B = { x: this.sx(_w), y: this.sy(_w), z: -_w.z };
-        return { A, B };
+        this.toView(pb.x, pb.y, pb.z, _w); const Bh = { x: this.sx(_w), y: this.sy(_w), z: -_w.z };
+        return { A, B: Bh, behind: (A.z + Bh.z) / 2 > dc + 0.06 * k };
       });
-      const showFace = faces(0, 0, 1, [0, 0.9, 0.45]);
-      const eyes = [-1, 1].map((s) => ({ p: P(s * 0.15, 1.03, 0.44), pu: P(s * 0.14, 1.02, 0.5), vis: faces(s * 0.3, 0, 1, [s * 0.15, 1.03, 0.41]) }));
-      const mouth = P(0, 0.85, 0.47), belly = P(0, 0.55, 0.42), cheeks = [-1, 1].map((s) => P(s * 0.28, 0.9, 0.41));
-      const hatTop = P(0, 1.45, -0.1);
-      const unit = this.f / d; // pixels per world unit at this distance
-      const k = Math.hypot(S.elements[0], S.elements[1], S.elements[2]);
+      const feet = m.feet.map((f) => { _v.setFromMatrixPosition(f.matrixWorld); this.toView(_v.x, _v.y, _v.z, _w); return { x: this.sx(_w), y: this.sy(_w) }; });
+      const eyes = [-1, 1].map((s) => ({ s, q: patch(s * 0.15, 1.03, 0.43, s * 0.32, 0.08, 0.94) }));
+      const mouth = patch(0, 0.85, 0.42, 0, 0.12, 1);
+      const cheeks = [-1, 1].map((s) => patch(s * 0.25, 0.9, 0.33, s * 0.6, 0.05, 0.8));
+      const belly = patch(0, 0.56, 0.42, 0, 0, 1);
+      const hatTop = P(0, 1.44, -0.1);
       const marker = root.children.find((c) => c.isMesh && c.geometry && c.geometry.type === 'ConeGeometry' && c.visible);
       let mk = null;
       if (marker) { _v.setFromMatrixPosition(marker.matrixWorld); this.toView(_v.x, _v.y, _v.z, _w); if (_w.z < -NEAR) mk = { x: this.sx(_w), y: this.sy(_w) }; }
-      _v.set(0, 0.78, 0).applyMatrix4(S);
-      const beanY = _v.y;
+      const TAU = Math.PI * 2;
+
+      const drawArm = (g, a, colr, front) => {
+        g.lineCap = 'round';
+        if (front) { // a soft shadow where the arm lies over the body
+          g.globalAlpha = 0.16 * vis; g.strokeStyle = '#1a1030'; g.lineWidth = u * 0.16;
+          g.beginPath(); g.moveTo(a.A.x + u * 0.03, a.A.y + u * 0.04); g.lineTo(a.B.x + u * 0.03, a.B.y + u * 0.04); g.stroke();
+          g.globalAlpha = 1;
+        }
+        g.strokeStyle = colr; g.lineWidth = u * 0.15;
+        g.beginPath(); g.moveTo(a.A.x, a.A.y); g.lineTo(a.B.x, a.B.y); g.stroke();
+        g.fillStyle = colr; g.beginPath(); g.arc(a.B.x, a.B.y, u * 0.1, 0, TAU); g.fill();
+        g.globalAlpha = 0.35 * vis; g.fillStyle = '#ffffff';
+        g.beginPath(); g.arc(a.B.x - u * 0.03, a.B.y - u * 0.035, u * 0.035, 0, TAU); g.fill();
+        g.globalAlpha = 1;
+      };
+      const traceBody = (g) => {
+        const n = hull.length;
+        g.beginPath();
+        g.moveTo((hull[n - 1].x + hull[0].x) / 2, (hull[n - 1].y + hull[0].y) / 2);
+        for (let i = 0; i < n; i++) {
+          const a = hull[i], b = hull[(i + 1) % n];
+          g.quadraticCurveTo(a.x, a.y, (a.x + b.x) / 2, (a.y + b.y) / 2);
+        }
+        g.closePath();
+      };
+
       this.items.push({
         d: this.sortKey(d, beanY, false) - 0.2, draw: (g) => {
-          const u = unit * k;
-          g.lineWidth = Math.max(1, u * 0.035);
-          g.strokeStyle = '#2a1d4a';
-          // arms behind the body
-          const drawArm = (a) => {
-            g.beginPath(); g.moveTo(a.A.x, a.A.y); g.lineTo(a.B.x, a.B.y);
-            g.lineCap = 'round'; g.strokeStyle = '#2a1d4a'; g.lineWidth = u * 0.2; g.stroke();
-            g.strokeStyle = bodyCol; g.lineWidth = u * 0.14; g.stroke();
-            // little round hand
-            g.beginPath(); g.arc(a.B.x, a.B.y, u * 0.1, 0, Math.PI * 2);
-            g.fillStyle = bodyCol; g.fill(); g.lineWidth = Math.max(1, u * 0.03); g.strokeStyle = '#2a1d4a'; g.stroke();
-          };
-          for (const a of arms) if (a.B.z > d) drawArm(a);
+          for (const a of arms) if (a.behind) drawArm(g, a, backCol, false);
           for (const f of feet) {
-            g.beginPath(); g.ellipse(f.x, f.y, u * 0.14, u * 0.09, 0, 0, Math.PI * 2);
-            g.fillStyle = footCol; g.fill(); g.lineWidth = Math.max(1, u * 0.03); g.strokeStyle = '#2a1d4a'; g.stroke();
+            g.beginPath(); g.ellipse(f.x, f.y, u * 0.13, u * 0.085, ang, 0, TAU); g.fillStyle = footCol; g.fill();
+            g.globalAlpha = 0.25 * vis; g.beginPath(); g.ellipse(f.x - u * 0.02, f.y - u * 0.03, u * 0.06, u * 0.03, ang, 0, TAU);
+            g.fillStyle = '#ffffff'; g.fill(); g.globalAlpha = 1;
           }
           // body
-          const gr = g.createRadialGradient(cx - rx * 0.35, cy - ry * 0.35, rx * 0.1, cx, cy, Math.max(rx, ry) * 1.05);
-          gr.addColorStop(0, lightCol); gr.addColorStop(0.45, bodyCol); gr.addColorStop(1, darkCol);
-          g.beginPath(); g.ellipse(cx, cy, rx, ry, ang, 0, Math.PI * 2);
-          g.fillStyle = gr; g.fill();
-          g.lineWidth = Math.max(1, u * 0.035); g.strokeStyle = '#2a1d4a'; g.stroke();
-          // glossy jelly highlight
-          g.save(); g.translate(cx, cy); g.rotate(ang);
-          g.globalAlpha = 0.6;
-          g.beginPath(); g.ellipse(-rx * 0.38, -ry * 0.42, rx * 0.22, ry * 0.13, -0.5, 0, Math.PI * 2);
-          g.fillStyle = '#ffffff'; g.fill();
-          g.globalAlpha = 0.35;
-          g.beginPath(); g.ellipse(-rx * 0.52, -ry * 0.12, rx * 0.07, ry * 0.07, 0, 0, Math.PI * 2); g.fill();
-          g.globalAlpha = 1;
+          traceBody(g);
+          g.fillStyle = bodyCol; g.fill();
+          g.save();
+          g.clip();
+          g.save();
+          g.translate(cx, cy); g.rotate(ang);
+          // round sides: light from the upper left
+          let gr = g.createLinearGradient(x0, 0, x1, 0);
+          gr.addColorStop(0, `rgba(25,12,45,${0.34 * vis})`);
+          gr.addColorStop(0.2, `rgba(25,12,45,${0.06 * vis})`);
+          gr.addColorStop(0.4, `rgba(255,255,255,${0.12 * vis})`);
+          gr.addColorStop(0.62, 'rgba(255,255,255,0)');
+          gr.addColorStop(0.84, `rgba(25,12,45,${0.12 * vis})`);
+          gr.addColorStop(1, `rgba(25,12,45,${0.38 * vis})`);
+          g.fillStyle = gr; g.fillRect(x0, y0, W, H);
+          // a touch lighter on top, darker low down
+          if (detail) {
+          gr = g.createLinearGradient(0, y0, 0, y1);
+          gr.addColorStop(0, `rgba(255,255,255,${0.1 * vis})`);
+          gr.addColorStop(0.45, 'rgba(255,255,255,0)');
+          gr.addColorStop(0.68, 'rgba(25,12,45,0)');
+          gr.addColorStop(1, `rgba(25,12,45,${0.3 * vis})`);
+          g.fillStyle = gr; g.fillRect(x0, y0, W, H);
+          }
           g.restore();
-          if (showFace) {
-            g.globalAlpha = 0.55;
-            g.beginPath(); g.ellipse(belly.x, belly.y, rx * 0.55, ry * 0.36, ang, 0, Math.PI * 2);
-            g.fillStyle = lightCol; g.fill();
-            g.globalAlpha = 1;
-          }
-          for (const e of eyes) {
-            if (!e.vis) continue;
-            if (look.eyes === 'happy') {
-              g.beginPath(); g.arc(e.p.x, e.p.y, u * 0.08, Math.PI * 1.1 + ang, Math.PI * 1.9 + ang);
-              g.lineWidth = Math.max(1.5, u * 0.05); g.strokeStyle = '#1b1b26'; g.stroke();
-              continue;
-            }
-            g.beginPath(); g.ellipse(e.p.x, e.p.y, u * 0.13, u * 0.16, ang, 0, Math.PI * 2);
-            g.fillStyle = '#ffffff'; g.fill(); g.lineWidth = Math.max(1, u * 0.025); g.strokeStyle = '#2a1d4a'; g.stroke();
-            g.beginPath(); g.ellipse(e.pu.x, e.pu.y, u * 0.065, u * 0.085, ang, 0, Math.PI * 2);
-            g.fillStyle = '#1b1b26'; g.fill();
-            if (look.eyes === 'sleepy') {
-              g.beginPath(); g.ellipse(e.p.x, e.p.y - u * 0.04, u * 0.14, u * 0.1, ang, Math.PI, Math.PI * 2);
-              g.fillStyle = bodyCol; g.fill();
-            }
-            if (look.eyes === 'fierce') {
-              g.beginPath(); g.moveTo(e.p.x - u * 0.12, e.p.y - u * 0.22); g.lineTo(e.p.x + u * 0.1, e.p.y - u * 0.17);
-              g.lineWidth = Math.max(1.5, u * 0.05); g.strokeStyle = '#1b1b26'; g.stroke();
-            }
-          }
-          if (showFace) {
-            for (const c of cheeks) { g.globalAlpha = 0.6; g.beginPath(); g.ellipse(c.x, c.y, u * 0.07, u * 0.045, ang, 0, Math.PI * 2); g.fillStyle = '#ff94b9'; g.fill(); g.globalAlpha = 1; }
-            g.beginPath(); g.arc(mouth.x, mouth.y - u * 0.03, u * 0.07, 0.15 * Math.PI + ang, 0.85 * Math.PI + ang);
-            g.lineWidth = Math.max(1, u * 0.035); g.strokeStyle = '#5a1f2e'; g.stroke();
-          }
-          // hat
-          const hc = HAT_COLORS[look.hat];
-          if (hc) {
-            g.save(); g.translate(hatTop.x, hatTop.y); g.rotate(ang);
-            g.lineWidth = Math.max(1, u * 0.03); g.strokeStyle = '#2a1d4a';
-            g.beginPath();
-            if (look.hat === 'halo') { g.ellipse(0, -u * 0.25, u * 0.26, u * 0.08, 0, 0, Math.PI * 2); g.strokeStyle = hc; g.lineWidth = u * 0.06; g.stroke(); }
-            else if (look.hat === 'cone') { g.moveTo(-u * 0.21, u * 0.05); g.lineTo(u * 0.03, -u * 0.5); g.lineTo(u * 0.22, u * 0.05); g.closePath(); g.fillStyle = hc; g.fill(); g.stroke(); }
-            else if (look.hat === 'tophat') { g.rect(-u * 0.24, -u * 0.38, u * 0.48, u * 0.42); g.fillStyle = hc; g.fill(); g.stroke(); }
-            else if (look.hat === 'crown') { g.moveTo(-u * 0.25, u * 0.04); g.lineTo(-u * 0.25, -u * 0.18); g.lineTo(-u * 0.12, -u * 0.06); g.lineTo(0, -u * 0.24); g.lineTo(u * 0.12, -u * 0.06); g.lineTo(u * 0.25, -u * 0.18); g.lineTo(u * 0.25, u * 0.04); g.closePath(); g.fillStyle = hc; g.fill(); g.stroke(); }
-            else { g.ellipse(0, u * 0.04, u * 0.34, u * 0.22, 0, Math.PI, Math.PI * 2); g.closePath(); g.fillStyle = hc; g.fill(); g.stroke(); }
+          // the lighter belly
+          if (detail && belly.f > 0) {
+            g.save();
+            g.transform(belly.ax, belly.ay, belly.bx, belly.by, belly.x, belly.y);
+            const bg = g.createRadialGradient(0, 0, 0, 0, 0, 0.3);
+            const ba = Math.min(1, belly.f * 1.6);
+            bg.addColorStop(0, `rgba(${bellyRGB},${0.85 * ba})`);
+            bg.addColorStop(0.6, `rgba(${bellyRGB},${0.6 * ba})`);
+            bg.addColorStop(1, `rgba(${bellyRGB},0)`);
+            g.fillStyle = bg; g.beginPath(); g.arc(0, 0, 0.3, 0, TAU); g.fill();
             g.restore();
           }
-          for (const a of arms) if (a.B.z <= d) drawArm(a);
+          // glossy jelly shine
+          g.save();
+          g.translate(cx, cy); g.rotate(ang);
+          if (detail) {
+            const hx = x0 + W * 0.3, hy = y0 + H * 0.2;
+            gr = g.createRadialGradient(hx, hy, 0, hx, hy, W * 0.34);
+            gr.addColorStop(0, `rgba(255,255,255,${0.5 * vis})`);
+            gr.addColorStop(0.45, `rgba(255,255,255,${0.18 * vis})`);
+            gr.addColorStop(1, 'rgba(255,255,255,0)');
+            g.fillStyle = gr; g.fillRect(x0, y0, W, H);
+          }
+          g.globalAlpha = 0.55 * vis; g.fillStyle = '#ffffff';
+          g.beginPath(); g.ellipse(x0 + W * 0.27, y0 + H * 0.15, W * 0.075, H * 0.04, -0.6, 0, TAU); g.fill();
+          g.globalAlpha = 1;
+          g.restore();
+          // face
+          for (const c of cheeks) {
+            if (c.f <= 0.05) continue;
+            g.globalAlpha = 0.55 * Math.min(1, c.f * 2); g.fillStyle = cheekC;
+            g.beginPath(); ellipseOn(g, c, 0, 0, 0.07, 0.045); g.fill();
+            g.globalAlpha = 1;
+          }
+          if (mouth.f > 0.05) {
+            g.beginPath(); ellipseOn(g, mouth, 0, 0.02, 0.07, 0.07, Math.PI * 1.15, Math.PI * 1.85, 10);
+            g.lineCap = 'round'; g.lineWidth = Math.max(1, u * 0.04); g.strokeStyle = mouthC; g.stroke();
+          }
+          g.restore();
+          // googly eyes stand out from the body, so they aren't cut to its outline
+          for (const { s, q } of eyes) {
+            if (q.f <= 0.02) continue;
+            if (look.eyes === 'happy') {
+              g.beginPath(); ellipseOn(g, q, 0, -0.01, 0.085, 0.085, 0.1, Math.PI - 0.1, 10);
+              g.lineCap = 'round'; g.lineWidth = Math.max(1.5, u * 0.055); g.strokeStyle = eyeB; g.stroke();
+              continue;
+            }
+            g.globalAlpha = 0.14 * vis; g.fillStyle = '#1a1030';
+            g.beginPath(); ellipseOn(g, q, 0, -0.02, 0.15, 0.18); g.fill();
+            g.globalAlpha = 1;
+            g.fillStyle = eyeW; g.beginPath(); ellipseOn(g, q, 0, 0, 0.14, 0.17); g.fill();
+            g.fillStyle = eyeB; g.beginPath(); ellipseOn(g, q, -s * 0.01, -0.01, 0.075, 0.095); g.fill();
+            g.fillStyle = eyeW; g.beginPath(); ellipseOn(g, q, -0.024 - s * 0.01, 0.03, 0.025, 0.025, 0, TAU, 8); g.fill();
+            if (look.eyes === 'sleepy') {
+              g.fillStyle = armCol; g.beginPath(); ellipseOn(g, q, 0, -0.01, 0.16, 0.19, 0, Math.PI, 10); g.fill();
+            }
+            if (look.eyes === 'fierce') {
+              const [ax, ay] = fe(q, -s * 0.088, 0.135), [bx, by] = fe(q, s * 0.088, 0.205);
+              g.lineCap = 'round'; g.lineWidth = Math.max(1.5, u * 0.05); g.strokeStyle = eyeB;
+              g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+            }
+          }
+          // hat
+          if (look.hat && look.hat !== 'none') this.hat(g, look.hat, hatTop, ang, u, vis);
+          for (const a of arms) if (!a.behind) drawArm(g, a, armCol, true);
           if (mk) {
             g.beginPath(); g.moveTo(mk.x - u * 0.2, mk.y - u * 0.2); g.lineTo(mk.x + u * 0.2, mk.y - u * 0.2); g.lineTo(mk.x, mk.y + u * 0.15); g.closePath();
-            g.fillStyle = '#ffe14d'; g.fill(); g.lineWidth = Math.max(1, u * 0.03); g.strokeStyle = '#2a1d4a'; g.stroke();
+            g.fillStyle = '#ffe14d'; g.fill();
           }
         },
       });
       // the bean's name tag
       for (const c of root.children) if (c.isSprite && c.visible) this.sprite(c);
+    }
+
+    // hats, drawn flat on top of the bean's head (no outlines; a little shine)
+    hat(g, id, at, ang, u, vis) {
+      const hc = HAT_COLORS[id];
+      if (!hc) return;
+      const dark = shadeHex(hc, 0.75), TAU = Math.PI * 2;
+      const shine = (x, y, rx, ry) => {
+        g.globalAlpha = 0.4 * vis; g.fillStyle = '#ffffff';
+        g.beginPath(); g.ellipse(x, y, rx, ry, -0.4, 0, TAU); g.fill(); g.globalAlpha = 1;
+      };
+      const dome = (rx, ry, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, Math.PI, TAU); g.closePath(); g.fill(); };
+      g.save(); g.translate(at.x, at.y); g.rotate(ang); g.scale(u, u);
+      switch (id) {
+        case 'beanie':
+          dome(0.33, 0.3, hc); shine(-0.12, -0.17, 0.07, 0.04);
+          g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(0, -0.01, 0.35, 0.07, 0, 0, TAU); g.fill();
+          g.beginPath(); g.arc(0, -0.32, 0.08, 0, TAU); g.fill();
+          break;
+        case 'cap':
+          g.fillStyle = dark; g.beginPath(); g.ellipse(0.12, 0.0, 0.36, 0.06, 0, 0, TAU); g.fill();
+          dome(0.3, 0.24, hc); shine(-0.1, -0.14, 0.07, 0.035);
+          break;
+        case 'propeller':
+          dome(0.27, 0.2, hc); shine(-0.09, -0.12, 0.06, 0.03);
+          g.fillStyle = '#3b7bff'; g.fillRect(-0.015, -0.32, 0.03, 0.13);
+          g.fillStyle = '#ff4f6d'; g.beginPath(); g.ellipse(-0.14, -0.33, 0.15, 0.035, 0, 0, TAU); g.fill();
+          g.fillStyle = '#3b7bff'; g.beginPath(); g.ellipse(0.14, -0.33, 0.15, 0.035, 0, 0, TAU); g.fill();
+          break;
+        case 'cone':
+          g.fillStyle = hc; g.beginPath(); g.moveTo(-0.2, 0.02); g.lineTo(0.02, -0.5); g.lineTo(0.2, 0.02); g.closePath(); g.fill();
+          g.fillStyle = dark; g.beginPath(); g.moveTo(0.02, -0.5); g.lineTo(0.2, 0.02); g.lineTo(0.06, 0.02); g.closePath(); g.fill();
+          g.fillStyle = '#ffffff'; g.beginPath(); g.arc(0.02, -0.5, 0.06, 0, TAU); g.fill();
+          break;
+        case 'bow':
+          g.fillStyle = hc;
+          g.beginPath(); g.moveTo(0, -0.08); g.lineTo(-0.24, -0.22); g.lineTo(-0.24, 0.04); g.closePath(); g.fill();
+          g.beginPath(); g.moveTo(0, -0.08); g.lineTo(0.24, -0.22); g.lineTo(0.24, 0.04); g.closePath(); g.fill();
+          g.fillStyle = dark; g.beginPath(); g.arc(0, -0.08, 0.06, 0, TAU); g.fill();
+          break;
+        case 'horns':
+          for (const s of [-1, 1]) {
+            g.fillStyle = hc; g.beginPath(); g.moveTo(s * 0.12, 0.02); g.quadraticCurveTo(s * 0.3, -0.05, s * 0.3, -0.34);
+            g.quadraticCurveTo(s * 0.18, -0.12, s * 0.02, -0.06); g.closePath(); g.fill();
+          }
+          break;
+        case 'halo':
+          g.strokeStyle = hc; g.lineWidth = 0.06; g.globalAlpha = 0.9;
+          g.beginPath(); g.ellipse(0, -0.3, 0.26, 0.08, 0, 0, TAU); g.stroke(); g.globalAlpha = 1;
+          break;
+        case 'star': {
+          g.fillStyle = hc; g.beginPath();
+          for (let i = 0; i < 10; i++) {
+            const r = i % 2 ? 0.09 : 0.21, a = -Math.PI / 2 + (i * Math.PI) / 5;
+            const px = Math.cos(a) * r, py = -0.2 + Math.sin(a) * r;
+            if (i) g.lineTo(px, py); else g.moveTo(px, py);
+          }
+          g.closePath(); g.fill(); shine(-0.04, -0.27, 0.035, 0.02);
+          break;
+        }
+        case 'laurel':
+          for (const s of [-1, 1]) for (let i = 0; i < 5; i++) {
+            const a = Math.PI * (0.15 + i * 0.16);
+            g.fillStyle = i % 2 ? dark : hc;
+            g.beginPath(); g.ellipse(s * Math.cos(a) * 0.28, -Math.sin(a) * 0.12 + 0.02, 0.07, 0.035, s * (a - Math.PI / 2), 0, TAU); g.fill();
+          }
+          break;
+        case 'crown':
+          g.fillStyle = hc; g.beginPath();
+          g.moveTo(-0.25, 0.04); g.lineTo(-0.25, -0.18); g.lineTo(-0.12, -0.06); g.lineTo(0, -0.25); g.lineTo(0.12, -0.06); g.lineTo(0.25, -0.18); g.lineTo(0.25, 0.04);
+          g.closePath(); g.fill();
+          g.fillStyle = dark; g.fillRect(-0.25, -0.02, 0.5, 0.06);
+          g.fillStyle = '#ff4f6d'; g.beginPath(); g.arc(0, 0.01, 0.035, 0, TAU); g.fill();
+          shine(-0.15, -0.1, 0.03, 0.05);
+          break;
+        case 'tophat':
+          g.fillStyle = hc; g.beginPath(); g.ellipse(0, 0, 0.34, 0.07, 0, 0, TAU); g.fill();
+          g.fillRect(-0.21, -0.44, 0.42, 0.44);
+          g.fillStyle = '#d23a4a'; g.fillRect(-0.21, -0.12, 0.42, 0.07);
+          g.globalAlpha = 0.25 * vis; g.fillStyle = '#ffffff'; g.fillRect(-0.16, -0.42, 0.06, 0.28); g.globalAlpha = 1;
+          break;
+        default:
+          dome(0.3, 0.24, hc); shine(-0.1, -0.14, 0.07, 0.035);
+      }
+      g.restore();
     }
   }
 

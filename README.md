@@ -2,7 +2,7 @@
 
 A wobbly 3D obstacle-course party game with a ranked ladder. It runs in a web browser (including a school Chromebook) with nothing to install and no build step. All the 3D models, textures, music and sounds are made by code when the game starts.
 
-You play as a **bean**: a curved jelly-bean with a lighter belly, little arms and legs, and big eyes. Each match drops 20 beans into a series of rounds until one of them wins the crown.
+You play as a **bean**: a glossy jelly-bean with a lighter belly, little arms and legs, and big googly eyes. Each match drops 20 beans into a series of rounds until one of them wins the crown.
 
 ## How to run it
 
