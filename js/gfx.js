@@ -17,12 +17,27 @@ const Gfx = (() => {
   const share = (g) => { g.userData.shared = true; return g; };
   const own = (m) => { m.userData.own = true; return m; };
   const matCache = new Map();
+  // a soft sky picture for glossy things to reflect
+  let glossEnv = null;
+  function envMap() {
+    if (glossEnv) return glossEnv;
+    glossEnv = canvasTex(64, 32, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0, '#6fa8ff'); gr.addColorStop(0.45, '#ffffff'); gr.addColorStop(0.55, '#e8f6ff'); gr.addColorStop(1, '#7fd0e0');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    }, { repeat: false });
+    glossEnv.mapping = THREE.EquirectangularReflectionMapping;
+    return glossEnv;
+  }
+  // Smooth, glossy shading in the style of The Donor (Phong with real highlights).
+  // o.shine / o.spec make a surface shinier; o.gloss adds a faint sky reflection.
   function toon(color, o) {
     o = o || {};
-    const key = [color, o.map ? o.map.uuid : '', o.emissive || 0, o.opacity == null ? 1 : o.opacity, o.side || 0].join('|');
+    const key = [color, o.map ? o.map.uuid : '', o.emissive || 0, o.opacity == null ? 1 : o.opacity, o.side || 0, o.shine || 0, o.spec || 0, o.gloss || 0].join('|');
     let m = matCache.get(key);
     if (m) return m;
-    m = new THREE.MeshToonMaterial({ color, gradientMap: gradientMap() });
+    m = new THREE.MeshPhongMaterial({ color, shininess: o.shine || 22, specular: o.spec != null ? o.spec : 0x262626 });
+    if (o.gloss) { m.envMap = envMap(); m.combine = THREE.MixOperation; m.reflectivity = o.gloss; }
     if (o.map) m.map = o.map;
     if (o.emissive) { m.emissive = new THREE.Color(o.emissive); m.emissiveIntensity = o.emissiveIntensity || 0.6; }
     if (o.opacity != null && o.opacity < 1) { m.transparent = true; m.opacity = o.opacity; m.depthWrite = false; }
@@ -120,22 +135,42 @@ const Gfx = (() => {
     });
   }
 
-  // Box geometry whose UVs are scaled so textures tile at a fixed world size.
+  // Boxes with softly rounded edges and smooth normals (from The Donor), so they shade round, not
+  // blocky. UVs are in world units so textures tile at a fixed size. Material groups stay per face.
   const boxGeoCache = new Map();
-  function boxGeo(w, h, d, tile) {
+  function boxGeo(w, h, d, tile, round) {
     tile = tile || 4;
-    const key = [w, h, d, tile].join(',');
+    let r = round != null ? round : Math.min(0.2, Math.min(w, h, d) * 0.3);
+    r = Math.min(r, Math.min(w, h, d) * 0.49);
+    const key = [w, h, d, tile, r.toFixed(3)].join(',');
     let geo = boxGeoCache.get(key);
     if (geo) return geo;
-    geo = share(new THREE.BoxGeometry(w, h, d));
-    const uv = geo.attributes.uv;
-    const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
-    for (let f = 0; f < 6; f++) {
-      for (let v = 0; v < 4; v++) {
-        const i = f * 4 + v;
-        uv.setXY(i, uv.getX(i) * dims[f][0] / tile, uv.getY(i) * dims[f][1] / tile);
+    const rounded = r >= 0.012;
+    geo = share(rounded ? new THREE.BoxGeometry(1, 1, 1, 3, 3, 3) : new THREE.BoxGeometry(w, h, d));
+    const P = geo.attributes.position, N = geo.attributes.normal, UV = geo.attributes.uv;
+    if (rounded) {
+      const hx = w / 2 - r, hy = h / 2 - r, hz = d / 2 - r, n = new THREE.Vector3();
+      const sg = (c) => (c > 0 ? 1 : -1);
+      const e = (c) => sg(c) * Math.max(0, Math.abs(c * 3) - 0.5);
+      for (let i = 0; i < P.count; i++) {
+        const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+        n.set(e(x), e(y), e(z)).normalize();
+        P.setXYZ(i, sg(x) * hx + n.x * r, sg(y) * hy + n.y * r, sg(z) * hz + n.z * r);
+        N.setXYZ(i, n.x, n.y, n.z);
       }
     }
+    // faces come in order +x, -x, +y, -y, +z, -z
+    const per = P.count / 6;
+    for (let i = 0; i < P.count; i++) {
+      const f = Math.floor(i / per);
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+      if (f < 2) UV.setXY(i, (f === 0 ? -z : z) / tile, y / tile);
+      else if (f < 4) UV.setXY(i, x / tile, (f === 2 ? -z : z) / tile);
+      else UV.setXY(i, (f === 4 ? x : -x) / tile, y / tile);
+    }
+    // keep the real size on record (the no-WebGL renderer reads it)
+    geo.parameters = { width: w, height: h, depth: d, widthSegments: 1, heightSegments: 1, depthSegments: 1 };
+    geo.computeBoundingSphere();
     boxGeoCache.set(key, geo);
     return geo;
   }
@@ -331,7 +366,7 @@ const Gfx = (() => {
   ];
 
   return {
-    share, own, gradientMap, toon, basic, canvasTex, tex, initTextures, boxGeo, platformMats, sphereGeo, cylGeo,
+    share, own, gradientMap, envMap, toon, basic, canvasTex, tex, initTextures, boxGeo, platformMats, sphereGeo, cylGeo,
     sky, clouds, sea, textTex, arch, flag, Confetti, PALETTES,
   };
 })();

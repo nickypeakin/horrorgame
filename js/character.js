@@ -251,7 +251,9 @@ const Wobbler = (() => {
   function bellyMat(color) {
     let m = bellyMats.get(color);
     if (!m) {
-      m = new THREE.MeshToonMaterial({ color: U.shade(color, 0.22), vertexColors: true, gradientMap: Gfx.gradientMap() });
+      // glossy jelly: strong highlight plus a faint sky reflection
+      m = new THREE.MeshPhongMaterial({ color: U.shade(color, 0.22), vertexColors: true, shininess: 70, specular: 0x4a4a4a });
+      m.envMap = Gfx.envMap(); m.combine = THREE.MixOperation; m.reflectivity = 0.12;
       bellyMats.set(color, m);
     }
     return m;
@@ -272,11 +274,11 @@ const Wobbler = (() => {
     // the body material is a bit lighter than the chosen colour: the painted belly shows it light,
     // everywhere else the vertex colour darkens it back to about the chosen colour
     // arms, legs and lids match the body's (non-belly) shade
-    const bodyMat = T(new THREE.Color(U.shade(color, 0.22)).multiplyScalar(0.8).getHex());
+    const bodyMat = T(new THREE.Color(U.shade(color, 0.22)).multiplyScalar(0.8).getHex(), { shine: 70, spec: 0x4a4a4a, gloss: 0.12 });
     const body = new THREE.Mesh(BODY_GEO, bellyMat(color));
     body.castShadow = true;
     squash.add(body);
-    if (!faceMat) faceMat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: Gfx.gradientMap() });
+    if (!faceMat) faceMat = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0x666666 });
     const face = new THREE.Mesh(mergedFace(cos.eyes || 'round'), faceMat);
     squash.add(face);
     if (cos.eyes === 'sleepy') {
@@ -291,7 +293,7 @@ const Wobbler = (() => {
       }
     }
     // little legs and feet
-    const footMat = T(U.shade(color, -0.35));
+    const footMat = T(U.shade(color, -0.35), { shine: 60, spec: 0x3a3a3a });
     const legs = [-1, 1].map((s) => part(LEG_GEO, bodyMat, 1, 1, 1, s * 0.17, 0.16, 0, inner, true));
     const feet = [-1, 1].map((s) => part(EYE_GEO, footMat, 0.12, 0.075, 0.18, s * 0.17, 0.065, 0.05, inner, true));
     // arms that swing from the shoulders
@@ -300,6 +302,7 @@ const Wobbler = (() => {
       piv.position.set(s * 0.43, 0.8, 0.02);
       squash.add(piv);
       const arm = part(ARM_GEO, bodyMat, 1, 1, 1, 0, -0.16, 0, piv, true);
+      part(EYE_GEO, bodyMat, 0.1, 0.1, 0.1, 0, -0.33, 0.01, piv, true); // little round hand
       arm.userData.side = s;
       piv.userData.side = s;
       return piv;

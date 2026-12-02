@@ -143,7 +143,7 @@ const Segments = (() => {
     const speed = 2.4 + d * 1.6;
     const beltTex = Gfx.tex.chevron.clone();
     beltTex.needsUpdate = true;
-    const beltMat = Gfx.own(new THREE.MeshToonMaterial({ color: 0xffffff, map: beltTex, gradientMap: Gfx.gradientMap() }));
+    const beltMat = Gfx.own(new THREE.MeshPhongMaterial({ color: 0xffffff, map: beltTex, shininess: 22, specular: 0x262626 }));
     for (let k = 0; k < 5; k++) {
       const x = -5.6 + k * 2.8;
       const conv = k % 2 === 1;
